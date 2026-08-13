@@ -1,6 +1,5 @@
 import "./SettingsPanel.css";
 import { useEffect, useRef, useState } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import type { AppInfo, PresetId, Settings } from "../../../store";
 
 import GeneralSection from "./sections/GeneralSection";
@@ -35,13 +34,6 @@ interface Props {
   onImportPreset: () => Promise<boolean | null>;
   onToggleAlwaysOnTop: () => Promise<void>;
   onReset: () => Promise<void>;
-  updateCheckStatus:
-    | "idle"
-    | "checking"
-    | "available"
-    | "unavailable"
-    | "error";
-  onCheckForUpdate: () => void;
   initialSettingsTab?: string;
   onInitialTabConsumed?: () => void;
 }
@@ -61,8 +53,6 @@ export default function SettingsPanel({
   onImportPreset,
   onToggleAlwaysOnTop,
   onReset,
-  updateCheckStatus,
-  onCheckForUpdate,
   initialSettingsTab,
   onInitialTabConsumed,
 }: Props) {
@@ -278,29 +268,11 @@ export default function SettingsPanel({
           </span>
           Maintenance
         </button>
-        <a
-          className="sidebar-kofi"
-          href="#"
-          title="Support me on Ko-fi"
-          onClick={(e) => {
-            e.preventDefault();
-            void openUrl("https://ko-fi.com/Z8Z71T8QD4");
-          }}
-        >
-          <img
-            src="https://storage.ko-fi.com/cdn/brandasset/v2/support_me_on_kofi_badge_blue.png"
-            alt="Buy Me a Coffee at ko-fi.com"
-          />
-        </a>
       </nav>
       <div className="settings-corner" />
       <div className="settings-panel" ref={panelRef} onScroll={handleScroll}>
         {activeTab === "general" && (
-          <GeneralSection
-            appInfo={appInfo}
-            updateCheckStatus={updateCheckStatus}
-            onCheckForUpdate={onCheckForUpdate}
-          />
+          <GeneralSection appInfo={appInfo} />
         )}
         {activeTab === "behavior" && (
           <BehaviorSection

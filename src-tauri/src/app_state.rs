@@ -28,6 +28,7 @@ pub struct ClickerState {
     pub click_point_pick_active: AtomicBool,
     pub custom_stop_zone_pick_active: AtomicBool,
     pub registered_hotkey: Mutex<Option<HotkeyBinding>>,
+    pub registered_toggle_input_hotkey: Mutex<Option<HotkeyBinding>>,
     pub settings_initialized: AtomicBool,
     pub paused: Arc<AtomicBool>,
     pub paused_by_zone: AtomicBool,

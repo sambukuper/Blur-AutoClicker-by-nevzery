@@ -50,20 +50,9 @@ function formatCpu(
 
 interface Props {
   appInfo: AppInfo;
-  updateCheckStatus:
-    | "idle"
-    | "checking"
-    | "available"
-    | "unavailable"
-    | "error";
-  onCheckForUpdate: () => void;
 }
 
-export default function GeneralSection({
-  appInfo,
-  updateCheckStatus,
-  onCheckForUpdate,
-}: Props) {
+export default function GeneralSection({ appInfo }: Props) {
   const [stats, setStats] = useState<CumulativeStats | null>(null);
   const [showChangelog, setShowChangelog] = useState(false);
   const language = "en";
@@ -76,43 +65,19 @@ export default function GeneralSection({
 
   const hasStats = stats !== null && stats.totalSessions > 0;
 
-  const updateButtonLabel = {
-    idle: "Check for Update",
-    checking: "Checking...",
-    available: "Update found!",
-    unavailable: "No update found",
-    error: "Check failed",
-  }[updateCheckStatus];
-
   return (
     <>
-      <SettingsCard title="About" description="Version and project links.">
+      <SettingsCard title="About" description="Version and changelog.">
         <div className="social-links">
-          <span className="settings-label">Support Me</span>
+          <span className="settings-label">Social</span>
           <div className="social-icons">
             <a
-              className="social-icon social-icon--kofi"
+              className="social-icon social-icon--codeberg"
               href="#"
-              title="Ko-fi"
+              title="Codeberg"
               onClick={(e) => {
                 e.preventDefault();
-                void openUrl("https://ko-fi.com/Z8Z71T8QD4");
-              }}
-            >
-              <img
-                height="28"
-                style={{ border: 0, height: "28px" }}
-                src="https://storage.ko-fi.com/cdn/kofi3.png?v=6"
-                alt="Buy Me a Coffee at ko-fi.com"
-              />
-            </a>
-            <a
-              className="social-icon social-icon--youtube"
-              href="#"
-              title="YouTube"
-              onClick={(e) => {
-                e.preventDefault();
-                void openUrl("https://youtube.com/@Blur009");
+                void openUrl("https://codeberg.org/nevzery");
               }}
             >
               <svg
@@ -121,16 +86,16 @@ export default function GeneralSection({
                 width="18"
                 height="18"
               >
-                <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                <path d="M11.955.49A12 12 0 0 0 0 12.49a12 12 0 0 0 12.045 12 12 12 0 0 0 11.955-12A12 12 0 0 0 12 .49zm.366 4.23c.338.021.676.066 1.006.132a6.136 6.136 0 0 1 3.84 2.22 6.177 6.177 0 0 1 1.302 4.13 6.133 6.133 0 0 1-1.433 3.739 6.117 6.117 0 0 1-3.277 2.003c-.71.188-1.447.232-2.172.13-.152 0-.152-.243 0-.282 1.64-.361 2.902-1.343 3.601-2.742.537-1.075.668-2.307.366-3.47a4.848 4.848 0 0 0-2.2-2.837c-1.53-.88-3.422-.62-4.68.642-.7.705-1.107 1.665-1.16 2.677.026.887.277 1.751.732 2.49.42.816 1.092 1.474 1.903 1.852.245.119.12.4 0 .466l-.087.045c-.145.04-.282-.132-.371-.228a6.702 6.702 0 0 1-1.932-3.983 6.814 6.814 0 0 1 .65-3.923 6.668 6.668 0 0 1 2.92-2.946c.87-.443 1.827-.676 2.782-.681zm2.63 8.972c.184.238.33.5.434.78.158.423.227.876.203 1.326.012.741-.182 1.477-.563 2.117-.798 1.379-2.25 2.218-3.846 2.27-1.025.037-2.043-.208-2.934-.709l-.093-.054c-.152-.11-.08-.31 0-.436.237-.391.581-.729.86-1.09.129-.167.19-.382.142-.586a.69.69 0 0 0-.163-.303c-.634-.832-1.035-1.81-1.166-2.836a6.1 6.1 0 0 1 .23-2.055c.063-.231.411-.211.424.018.078 1.22.74 2.233 1.8 2.763.602.316 1.27.478 1.944.478.262-.018.524-.064.777-.137a1.62 1.62 0 0 0 1.061-1.098c.046-.147.024-.302-.06-.43a1.56 1.56 0 0 0-.952-.652.73.73 0 0 1 .361-.977c.342-.116.708-.13 1.058-.038.403.077.78.265 1.085.547z" />
               </svg>
             </a>
             <a
-              className="social-icon social-icon--twitch"
+              className="social-icon social-icon--gitlab"
               href="#"
-              title="Twitch"
+              title="GitLab"
               onClick={(e) => {
                 e.preventDefault();
-                void openUrl("https://twitch.tv/Blur009");
+                void openUrl("https://gitlab.com/n3vzery");
               }}
             >
               <svg
@@ -139,7 +104,7 @@ export default function GeneralSection({
                 width="18"
                 height="18"
               >
-                <path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z" />
+                <path d="M22.65 14.39 12 22.13 1.35 14.39a.84.84 0 0 1-.3-.94l1.22-3.78 2.44-7.51A.42.42 0 0 1 4.82 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.49h8.1l2.44-7.51A.42.42 0 0 1 18.6 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.51L23 13.45a.84.84 0 0 1-.35.94Z" />
               </svg>
             </a>
             <a
@@ -148,7 +113,7 @@ export default function GeneralSection({
               title="GitHub"
               onClick={(e) => {
                 e.preventDefault();
-                void openUrl("https://github.com/Blur009/Blur-AutoClicker");
+                void openUrl("https://github.com/illumcode");
               }}
             >
               <svg
@@ -158,6 +123,24 @@ export default function GeneralSection({
                 height="18"
               >
                 <path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.2.8-.6v-2c-3.3.7-4-1.4-4-1.4-.5-1.3-1.2-1.7-1.2-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 .1.8 1.8 3.4 1.2.1-.7.4-1.2.7-1.5-2.7-.3-5.4-1.3-5.4-6a4.7 4.7 0 0 1 1.2-3.2c-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.2 11.2 0 0 1 6.1 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.2 3.2c0 4.7-2.8 5.7-5.4 6 .4.3.8 1 .8 2.1v3.1c0 .4.2.7.8.6A12 12 0 0 0 12 .3" />
+              </svg>
+            </a>
+            <a
+              className="social-icon social-icon--youtube"
+              href="#"
+              title="YouTube"
+              onClick={(e) => {
+                e.preventDefault();
+                void openUrl("https://www.youtube.com/@nevzery");
+              }}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                width="18"
+                height="18"
+              >
+                <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
               </svg>
             </a>
           </div>
@@ -188,13 +171,6 @@ export default function GeneralSection({
                 />
               </svg>
               {showChangelog ? "Hide Changes" : "Show Changes"}
-            </button>
-            <button
-              className="settings-btn-secondary check-update-btn"
-              onClick={onCheckForUpdate}
-              disabled={updateCheckStatus !== "idle"}
-            >
-              {updateButtonLabel}
             </button>
           </div>
         </div>

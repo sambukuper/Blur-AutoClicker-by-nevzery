@@ -438,6 +438,10 @@ const SETTINGS_ONLY_FIELDS = {
     default: "Digit5",
     ui: { section: "keybinds", control: "key" },
   },
+  keybindToggleInputType: {
+    default: "f8",
+    ui: { section: "keybinds", control: "key" },
+  },
   perPageAppearance: {
     default: false,
     ui: { section: "appearance", control: "toggle" },

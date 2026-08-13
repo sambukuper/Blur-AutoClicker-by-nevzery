@@ -16,7 +16,6 @@ import {
   useState,
 } from "react";
 import { applyAccentTheme } from "./accentTheme";
-import UpdateBanner from "./components/Updatebanner";
 import {
   canonicalizeHotkeyForBackend,
   captureHotkey,
@@ -140,28 +139,15 @@ async function registerHotkeyCandidate(hotkey: string) {
   return invoke<string>("register_hotkey", { hotkey: canonicalHotkey });
 }
 
-function wait(ms: number) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
+async function registerToggleInputHotkeyCandidate(hotkey: string) {
+  const canonicalHotkey = await canonicalizeHotkeyForBackend(hotkey);
+  return invoke<string>("register_toggle_input_hotkey", {
+    hotkey: canonicalHotkey,
+  });
 }
 
-type UpdateCheckResult = {
-  updateAvailable: boolean;
-  currentVersion: string;
-  latestVersion: string;
-};
-
-async function checkForUpdates(): Promise<UpdateCheckResult | null> {
-  try {
-    return await invoke<UpdateCheckResult>("check_for_updates");
-  } catch (err) {
-    error(
-      JSON.stringify({
-        source: "App.updateCheck",
-        error: JSON.stringify(err),
-      }),
-    );
-    return null;
-  }
+function wait(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
 function tabSuffix(t: Tab): string {
@@ -182,13 +168,6 @@ export default function App() {
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [status, setStatus] = useState<ClickerStatus>(DEFAULT_STATUS);
   const [appInfo, setAppInfo] = useState<AppInfo>(DEFAULT_APP_INFO);
-  const [updateInfo, setUpdateInfo] = useState<{
-    currentVersion: string;
-    latestVersion: string;
-  } | null>(null);
-  const [updateCheckStatus, setUpdateCheckStatus] = useState<
-    "idle" | "checking" | "available" | "unavailable" | "error"
-  >("idle");
   const [dropdownOverflowBottom, setDropdownOverflowBottom] = useState(0);
   const [settingsInitialTab, setSettingsInitialTab] = useState<
     string | undefined
@@ -199,12 +178,16 @@ export default function App() {
   const uiSettingsRef = useRef<Settings>(DEFAULT_SETTINGS);
   const committedSettingsRef = useRef<Settings>(DEFAULT_SETTINGS);
   const lastValidHotkeyRef = useRef(DEFAULT_SETTINGS.hotkey);
+  const toggleHotkeyTimer = useRef<number | null>(null);
+  const toggleHotkeyRequestIdRef = useRef(0);
+  const lastValidToggleHotkeyRef = useRef(
+    DEFAULT_SETTINGS.keybindToggleInputType,
+  );
   const launchWindowPlacementDone = useRef(false);
   const pendingShowWindowRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resizeTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toggleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const mountedRef = useRef(false);
 
@@ -308,18 +291,87 @@ export default function App() {
     }, 250);
   };
 
+  const restoreLastValidToggleHotkey = () => {
+    const restoredToggleHotkey = lastValidToggleHotkeyRef.current;
+    if (uiSettingsRef.current.keybindToggleInputType === restoredToggleHotkey) {
+      return;
+    }
+
+    setUiSettings({
+      ...uiSettingsRef.current,
+      keybindToggleInputType: restoredToggleHotkey,
+    });
+  };
+
+  const queueToggleInputHotkeyRegistration = (hotkey: string) => {
+    if (!settingsLoaded) {
+      return;
+    }
+
+    if (toggleHotkeyTimer.current !== null) {
+      window.clearTimeout(toggleHotkeyTimer.current);
+    }
+
+    const requestId = ++toggleHotkeyRequestIdRef.current;
+    toggleHotkeyTimer.current = window.setTimeout(() => {
+      toggleHotkeyTimer.current = null;
+
+      registerToggleInputHotkeyCandidate(hotkey)
+        .then((normalizedHotkey) => {
+          if (toggleHotkeyRequestIdRef.current !== requestId) {
+            return;
+          }
+
+          lastValidToggleHotkeyRef.current = normalizedHotkey;
+          const nextCommittedSettings = {
+            ...committedSettingsRef.current,
+            keybindToggleInputType: normalizedHotkey,
+          };
+          const nextUiSettings = {
+            ...uiSettingsRef.current,
+            keybindToggleInputType: normalizedHotkey,
+          };
+
+          persistCommittedSettings(nextCommittedSettings, nextUiSettings);
+        })
+        .catch((err) => {
+          if (toggleHotkeyRequestIdRef.current !== requestId) {
+            return;
+          }
+
+          error(
+            JSON.stringify({
+              source: "App.registerToggleInputHotkey",
+              error: String(err),
+            }),
+          );
+
+          if (!hotkey) {
+            lastValidToggleHotkeyRef.current = "";
+          } else {
+            restoreLastValidToggleHotkey();
+          }
+        });
+    }, 250);
+  };
+
   const persistCommittedSettingsRef = useRef(persistCommittedSettings);
   const setUiSettingsRef = useRef(setUiSettings);
   const queueHotkeyRegistrationRef = useRef(queueHotkeyRegistration);
+  const queueToggleInputHotkeyRegistrationRef = useRef(
+    queueToggleInputHotkeyRegistration,
+  );
 
   useLayoutEffect(() => {
     persistCommittedSettingsRef.current = persistCommittedSettings;
     setUiSettingsRef.current = setUiSettings;
     queueHotkeyRegistrationRef.current = queueHotkeyRegistration;
+    queueToggleInputHotkeyRegistrationRef.current =
+      queueToggleInputHotkeyRegistration;
   });
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
-    const { hotkey, ...rest } = patch;
+    const { hotkey, keybindToggleInputType, ...rest } = patch;
 
     if (Object.keys(rest).length > 0) {
       const nextUiSettings = sanitizeSettings(
@@ -344,7 +396,21 @@ export default function App() {
       });
       queueHotkeyRegistrationRef.current(hotkey);
     }
+
+    if (keybindToggleInputType !== undefined) {
+      setUiSettingsRef.current({
+        ...uiSettingsRef.current,
+        keybindToggleInputType,
+      });
+      queueToggleInputHotkeyRegistrationRef.current(keybindToggleInputType);
+    }
   }, []);
+
+  const updateSettingsRef = useRef(updateSettings);
+
+  useLayoutEffect(() => {
+    updateSettingsRef.current = updateSettings;
+  });
 
   const applyStartupWindowPlacement = async () => {
     const pos = committedSettingsRef.current.windowPosition;
@@ -744,6 +810,30 @@ export default function App() {
             };
           }
 
+          let registeredToggleHotkey = loadedSettings.keybindToggleInputType;
+          try {
+            registeredToggleHotkey = await registerToggleInputHotkeyCandidate(
+              loadedSettings.keybindToggleInputType,
+            );
+          } catch (err) {
+            error(
+              JSON.stringify({
+                source: "App.registerSavedToggleHotkey",
+                error: String(err),
+              }),
+            );
+            registeredToggleHotkey = lastValidToggleHotkeyRef.current;
+          }
+
+          if (
+            registeredToggleHotkey !== hydratedSettings.keybindToggleInputType
+          ) {
+            hydratedSettings = {
+              ...hydratedSettings,
+              keybindToggleInputType: registeredToggleHotkey,
+            };
+          }
+
           try {
             await getCurrentWindow().setAlwaysOnTop(
               hydratedSettings.alwaysOnTop,
@@ -762,6 +852,8 @@ export default function App() {
           }
 
           lastValidHotkeyRef.current = hydratedSettings.hotkey;
+          lastValidToggleHotkeyRef.current =
+            hydratedSettings.keybindToggleInputType;
           uiSettingsRef.current = hydratedSettings;
           committedSettingsRef.current = hydratedSettings;
 
@@ -819,6 +911,9 @@ export default function App() {
       if (hotkeyTimer.current !== null) {
         window.clearTimeout(hotkeyTimer.current);
       }
+      if (toggleHotkeyTimer.current !== null) {
+        window.clearTimeout(toggleHotkeyTimer.current);
+      }
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
       }
@@ -845,6 +940,32 @@ export default function App() {
       .catch((err) => {
         error(
           JSON.stringify({ source: "App.statusListener", error: String(err) }),
+        );
+      });
+
+    return () => {
+      cleanup?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+
+    listen<void>("toggle-input-type", () => {
+      const currentInputType = committedSettingsRef.current.inputType;
+      updateSettingsRef.current({
+        inputType: currentInputType === "keyboard" ? "mouse" : "keyboard",
+      });
+    })
+      .then((unlisten) => {
+        cleanup = unlisten;
+      })
+      .catch((err) => {
+        error(
+          JSON.stringify({
+            source: "App.toggleInputTypeListener",
+            error: String(err),
+          }),
         );
       });
 
@@ -892,7 +1013,7 @@ export default function App() {
         const textScale = await invoke<number>("get_text_scale_factor");
         document.documentElement.style.fontSize = `${16 * textScale}px`;
 
-        const preferredSize = getPanelSize(tab, !!updateInfo);
+        const preferredSize = getPanelSize(tab, false);
         const { width, height } = await getClampedPanelSize(
           preferredSize,
           textScale,
@@ -1025,64 +1146,10 @@ export default function App() {
     };
   }, [
     tab,
-    updateInfo,
     dropdownOverflowBottom,
     settingsLoaded,
     settings.statusBarEnabled,
   ]);
-
-  useEffect(() => {
-    if (import.meta.env.DEV) return;
-
-    const check = async () => {
-      const result = await checkForUpdates();
-      if (result?.updateAvailable) {
-        setUpdateInfo({
-          currentVersion: result.currentVersion,
-          latestVersion: result.latestVersion,
-        });
-        setUpdateCheckStatus("available");
-      }
-    };
-
-    check();
-    const interval = setInterval(check, 60 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const handleCheckForUpdate = async () => {
-    setUpdateCheckStatus("checking");
-    const result = await checkForUpdates();
-    if (result) {
-      if (result.updateAvailable) {
-        setUpdateCheckStatus("available");
-        setUpdateInfo({
-          currentVersion: result.currentVersion,
-          latestVersion: result.latestVersion,
-        });
-      } else {
-        setUpdateCheckStatus("unavailable");
-        setUpdateInfo(null);
-      }
-    } else {
-      setUpdateCheckStatus("error");
-      setUpdateInfo(null);
-    }
-    if (cooldownTimerRef.current) {
-      clearTimeout(cooldownTimerRef.current);
-    }
-    cooldownTimerRef.current = setTimeout(() => {
-      setUpdateCheckStatus((prev) => (prev === "available" ? prev : "idle"));
-    }, 60000);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (cooldownTimerRef.current) {
-        clearTimeout(cooldownTimerRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     const theme = settings.theme ?? "dark";
@@ -1284,7 +1351,12 @@ export default function App() {
         window.clearTimeout(hotkeyTimer.current);
         hotkeyTimer.current = null;
       }
+      if (toggleHotkeyTimer.current !== null) {
+        window.clearTimeout(toggleHotkeyTimer.current);
+        toggleHotkeyTimer.current = null;
+      }
       hotkeyRequestIdRef.current += 1;
+      toggleHotkeyRequestIdRef.current += 1;
 
       await invoke("reset_settings");
       await clearSavedSettings();
@@ -1292,6 +1364,8 @@ export default function App() {
       await getCurrentWindow().setAlwaysOnTop(DEFAULT_SETTINGS.alwaysOnTop);
 
       lastValidHotkeyRef.current = DEFAULT_SETTINGS.hotkey;
+      lastValidToggleHotkeyRef.current =
+        DEFAULT_SETTINGS.keybindToggleInputType;
       persistCommittedSettings(DEFAULT_SETTINGS, DEFAULT_SETTINGS);
       setTab("simple");
       launchWindowPlacementDone.current = false;
@@ -1406,13 +1480,6 @@ export default function App() {
         stopReason={status.stopReason}
         statusBarHidden={!settings.statusBarEnabled}
       />
-      {updateInfo && (
-        <UpdateBanner
-          key={`${updateInfo.currentVersion}:${updateInfo.latestVersion}`}
-          currentVersion={updateInfo.currentVersion}
-          latestVersion={updateInfo.latestVersion}
-        />
-      )}
       <main className="panel-area">
         {tab === "simple" && (
           <SimplePanel settings={settings} update={updateSettings} />
@@ -1453,8 +1520,6 @@ export default function App() {
             onImportPreset={handleImportPreset}
             onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
             onReset={handleResetSettings}
-            updateCheckStatus={updateCheckStatus}
-            onCheckForUpdate={handleCheckForUpdate}
             initialSettingsTab={settingsInitialTab}
             onInitialTabConsumed={handleInitialTabConsumed}
           />

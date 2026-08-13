@@ -20,6 +20,7 @@ use crate::engine::worker::now_epoch_ms;
 use crate::engine::worker::start_clicker_inner;
 use crate::engine::worker::stop_clicker_inner;
 use crate::hotkeys::register_hotkey_inner;
+use crate::hotkeys::register_toggle_input_hotkey_inner;
 
 #[tauri::command]
 pub fn get_text_scale_factor() -> f64 {
@@ -123,6 +124,7 @@ pub fn reset_settings(app: AppHandle) -> AppResult<ClickerSettings> {
         *state.settings.lock().unwrap_or_else(poisoned_inner) = defaults.clone();
     }
     register_hotkey_inner(&app, defaults.hotkey.clone())?;
+    register_toggle_input_hotkey_inner(&app, defaults.keybind_toggle_input_type.clone())?;
     Ok(defaults)
 }
 
@@ -134,6 +136,11 @@ pub fn get_status(app: AppHandle) -> AppResult<ClickerStatusPayload> {
 #[tauri::command]
 pub fn register_hotkey(app: AppHandle, hotkey: String) -> AppResult<String> {
     register_hotkey_inner(&app, hotkey)
+}
+
+#[tauri::command]
+pub fn register_toggle_input_hotkey(app: AppHandle, hotkey: String) -> AppResult<String> {
+    register_toggle_input_hotkey_inner(&app, hotkey)
 }
 
 #[tauri::command]

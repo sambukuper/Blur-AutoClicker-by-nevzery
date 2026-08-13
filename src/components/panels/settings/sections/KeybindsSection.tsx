@@ -36,6 +36,19 @@ export default function KeybindsSection({ settings, update }: Props) {
           />
         </div>
       ))}
+      <div className="settings-row" key="keybindToggleInputType">
+        <div className="settings-label-group">
+          <span className="settings-label">Toggle Input</span>
+          <span className="settings-sublabel">
+            Switch between mouse and keyboard input.
+          </span>
+        </div>
+        <KeyCaptureInput
+          className="settings-keybind-capture"
+          value={settings.keybindToggleInputType}
+          onChange={(key) => update({ keybindToggleInputType: key })}
+        />
+      </div>
     </SettingsCard>
   );
 }

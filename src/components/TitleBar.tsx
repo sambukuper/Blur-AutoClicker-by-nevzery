@@ -13,7 +13,7 @@ import type { Tab } from "../App";
 import "./TitleBar.css";
 
 const appWindow = getCurrentWindow();
-const DEFAULT_TITLE = "BlurAutoClicker";
+const DEFAULT_TITLE = "BlurAutoClicker by nevzery";
 
 async function handleMinimize() {
   await appWindow.minimize();

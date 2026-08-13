@@ -23,6 +23,10 @@ fn default_keyboard_key_case() -> String {
     "lower".to_string()
 }
 
+fn default_toggle_input_hotkey() -> String {
+    "f8".to_string()
+}
+
 fn default_true() -> bool {
     true
 }
@@ -112,6 +116,8 @@ pub struct ClickerSettings {
     #[serde(default = "default_true")]
     pub task_switcher_stop_enabled: bool,
     pub hotkey: String,
+    #[serde(default = "default_toggle_input_hotkey")]
+    pub keybind_toggle_input_type: String,
     pub rate_input_mode: String,
     pub duration_hours: u32,
     pub duration_minutes: u32,
@@ -191,6 +197,7 @@ impl Default for ClickerSettings {
             // settings-only defaults
             task_switcher_stop_enabled: true,
             hotkey: "ctrl+y".to_string(),
+            keybind_toggle_input_type: default_toggle_input_hotkey(),
             rate_input_mode: "rate".to_string(),
             duration_hours: 0,
             duration_minutes: 0,

@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::time::Duration;
 use std::time::Instant;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use windows_sys::Win32::Foundation::{GetLastError, LRESULT};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -66,6 +66,26 @@ pub fn register_hotkey_inner(app: &AppHandle, hotkey: String) -> AppResult<Strin
 
 pub fn normalize_hotkey(value: &str) -> String {
     value.trim().to_ascii_lowercase()
+}
+
+pub fn register_toggle_input_hotkey_inner(app: &AppHandle, hotkey: String) -> AppResult<String> {
+    let state = app.state::<ClickerState>();
+
+    if hotkey.is_empty() {
+        *state
+            .registered_toggle_input_hotkey
+            .lock()
+            .unwrap_or_else(poisoned_inner) = None;
+        return Ok(String::new());
+    }
+
+    let binding = parse_hotkey_binding(&hotkey)?;
+    *state
+        .registered_toggle_input_hotkey
+        .lock()
+        .unwrap_or_else(poisoned_inner) = Some(binding.clone());
+
+    Ok(format_hotkey_binding(&binding))
 }
 
 pub fn parse_hotkey_binding(hotkey: &str) -> AppResult<HotkeyBinding> {
@@ -302,6 +322,7 @@ pub fn start_hotkey_listener(app: AppHandle) {
 
         let state = app.state::<ClickerState>();
         let mut was_pressed = false;
+        let mut was_toggle_pressed = false;
         let mut last_check = Instant::now();
         let mut msg: MSG = std::mem::zeroed();
 
@@ -315,9 +336,14 @@ pub fn start_hotkey_listener(app: AppHandle) {
             if last_check.elapsed() >= POLL_INTERVAL {
                 last_check = Instant::now();
 
-                let (binding, strict) = {
+                let (binding, toggle_binding, strict) = {
                     let binding = state
                         .registered_hotkey
+                        .lock()
+                        .unwrap_or_else(poisoned_inner)
+                        .clone();
+                    let toggle_binding = state
+                        .registered_toggle_input_hotkey
                         .lock()
                         .unwrap_or_else(poisoned_inner)
                         .clone();
@@ -326,20 +352,17 @@ pub fn start_hotkey_listener(app: AppHandle) {
                         .lock()
                         .unwrap_or_else(poisoned_inner)
                         .strict_hotkey_modifiers;
-                    (binding, strict)
+                    (binding, toggle_binding, strict)
                 };
 
                 let running = state.running.load(Ordering::SeqCst);
                 let currently_pressed = binding
                     .as_ref()
-                    .map(|b| {
-                        if HOOKS_ACTIVE.load(Ordering::Relaxed) {
-                            let physical = is_hotkey_binding_pressed_physical(b, strict);
-                            physical || (!running && is_hotkey_binding_pressed(b, strict))
-                        } else {
-                            is_hotkey_binding_pressed(b, strict)
-                        }
-                    })
+                    .map(|b| is_binding_pressed_now(b, strict, running))
+                    .unwrap_or(false);
+                let toggle_pressed = toggle_binding
+                    .as_ref()
+                    .map(|b| is_binding_pressed_now(b, strict, running))
                     .unwrap_or(false);
 
                 let suppress_until = state.suppress_hotkey_until_ms.load(Ordering::SeqCst);
@@ -367,23 +390,27 @@ pub fn start_hotkey_listener(app: AppHandle) {
                         }
                     }
                     was_pressed = currently_pressed;
+                    was_toggle_pressed = toggle_pressed;
                     continue;
                 }
 
                 if suppress_until_release {
-                    if currently_pressed {
-                        was_pressed = true;
+                    if currently_pressed || toggle_pressed {
+                        was_pressed = was_pressed || currently_pressed;
+                        was_toggle_pressed = was_toggle_pressed || toggle_pressed;
                         continue;
                     }
                     state
                         .suppress_hotkey_until_release
                         .store(false, Ordering::SeqCst);
                     was_pressed = false;
+                    was_toggle_pressed = false;
                     continue;
                 }
 
                 if now_epoch_ms() < suppress_until {
                     was_pressed = currently_pressed;
+                    was_toggle_pressed = toggle_pressed;
                     continue;
                 }
 
@@ -393,7 +420,12 @@ pub fn start_hotkey_listener(app: AppHandle) {
                     handle_hotkey_released(&app);
                 }
 
+                if toggle_pressed && !was_toggle_pressed {
+                    handle_toggle_input_hotkey_pressed(&app);
+                }
+
                 was_pressed = currently_pressed;
+                was_toggle_pressed = toggle_pressed;
             } else if PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE) == 0 {
                 WaitMessage();
             }
@@ -418,6 +450,20 @@ fn is_hotkey_binding_pressed_physical(binding: &HotkeyBinding, strict: bool) -> 
         return false;
     }
     is_physical_vk_down(binding.main_vk)
+}
+
+fn is_binding_pressed_now(binding: &HotkeyBinding, strict: bool, running: bool) -> bool {
+    if HOOKS_ACTIVE.load(Ordering::Relaxed) {
+        let physical = is_hotkey_binding_pressed_physical(binding, strict);
+        physical || (!running && is_hotkey_binding_pressed(binding, strict))
+    } else {
+        is_hotkey_binding_pressed(binding, strict)
+    }
+}
+
+fn handle_toggle_input_hotkey_pressed(app: &AppHandle) {
+    log::info!("[Hotkey] Toggle input type hotkey pressed");
+    let _ = app.emit("toggle-input-type", ());
 }
 
 pub fn handle_hotkey_pressed(app: &AppHandle) {

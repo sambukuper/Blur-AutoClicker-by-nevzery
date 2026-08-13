@@ -12,7 +12,6 @@ mod engine;
 mod hotkeys;
 mod overlay;
 mod ui_commands;
-mod updates;
 mod window_lifecycle;
 
 pub use crate::app_state::ClickerStatusPayload;
@@ -20,6 +19,7 @@ pub use crate::app_state::{ClickerState, IconState};
 use crate::engine::worker::emit_status;
 use crate::error::poisoned_inner;
 use crate::hotkeys::register_hotkey_inner;
+use crate::hotkeys::register_toggle_input_hotkey_inner;
 use crate::hotkeys::start_hotkey_listener;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64};
 use std::sync::{Arc, Mutex};
@@ -75,11 +75,11 @@ fn setup_panic_hook() {
         unsafe {
             use windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW;
             use windows_sys::Win32::UI::WindowsAndMessaging::MB_ICONERROR;
-            let wide: Vec<u16> = "BlurAutoClicker encountered a fatal error and needs to close.\nPlease check the log for details.\n\n"
+            let wide: Vec<u16> = "BlurAutoClicker by nevzery encountered a fatal error and needs to close.\nPlease check the log for details.\n\n"
                 .encode_utf16()
                 .chain(std::iter::once(0))
                 .collect();
-            let title: Vec<u16> = "BlurAutoClicker - Fatal Error"
+            let title: Vec<u16> = "BlurAutoClicker by nevzery - Fatal Error"
                 .encode_utf16()
                 .chain(std::iter::once(0))
                 .collect();
@@ -135,7 +135,7 @@ fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().unwrap().clone())
         .menu(&menu)
-        .tooltip("BlurAutoClicker")
+        .tooltip("BlurAutoClicker by nevzery")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => {
                 crate::window_lifecycle::on_show(app);
@@ -269,19 +269,19 @@ fn spawn_start_zone_monitor(app: &AppHandle) {
 }
 
 fn setup_hotkeys(app: &AppHandle) -> Result<(), std::io::Error> {
-    let initial_hotkey = {
+    let (initial_hotkey, initial_toggle_hotkey) = {
         let state = app.state::<ClickerState>();
-        let hotkey = state
-            .settings
-            .lock()
-            .unwrap_or_else(poisoned_inner)
-            .hotkey
-            .clone();
-        hotkey
+        let settings = state.settings.lock().unwrap_or_else(poisoned_inner);
+        (
+            settings.hotkey.clone(),
+            settings.keybind_toggle_input_type.clone(),
+        )
     };
 
     start_hotkey_listener(app.clone());
     register_hotkey_inner(app, initial_hotkey).map_err(std::io::Error::other)?;
+    register_toggle_input_hotkey_inner(app, initial_toggle_hotkey)
+        .map_err(std::io::Error::other)?;
     emit_status(app);
     Ok(())
 }
@@ -319,6 +319,7 @@ fn create_clicker_state() -> ClickerState {
         active_click_point_index: AtomicI64::new(-1),
         active_click_point_tick: AtomicU64::new(0),
         registered_hotkey: Mutex::new(None),
+        registered_toggle_input_hotkey: Mutex::new(None),
         suppress_hotkey_until_ms: AtomicU64::new(0),
         suppress_hotkey_until_release: AtomicBool::new(false),
         hotkey_capture_active: AtomicBool::new(false),
@@ -354,7 +355,6 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_persisted_scope::init())
@@ -402,6 +402,7 @@ pub fn run() {
             ui_commands::reset_settings,
             ui_commands::get_status,
             ui_commands::register_hotkey,
+            ui_commands::register_toggle_input_hotkey,
             ui_commands::set_hotkey_capture_active,
             ui_commands::pick_position,
             ui_commands::start_click_point_pick,
@@ -411,7 +412,6 @@ pub fn run() {
             ui_commands::get_app_info,
             ui_commands::get_stats,
             ui_commands::reset_stats,
-            updates::update_checker::check_for_updates,
             overlay::hide_overlay,
             ui_commands::hide_main_window,
             ui_commands::quit_app,
