@@ -61,6 +61,7 @@ const ClickPointsPanel = lazy(
 );
 const TitleBar = lazy(() => import("./components/TitleBar"));
 const StatusBar = lazy(() => import("./components/StatusBar"));
+const UpdateBanner = lazy(() => import("./components/Updatebanner"));
 export type Tab = "simple" | "advanced" | "zones" | "settings" | "click-points";
 
 const BACKEND_SETTINGS_SCHEMA_VERSION = 10;
@@ -951,11 +952,9 @@ export default function App() {
   useEffect(() => {
     let cleanup: (() => void) | undefined;
 
-    listen<void>("toggle-input-type", () => {
-      const currentInputType = committedSettingsRef.current.inputType;
-      updateSettingsRef.current({
-        inputType: currentInputType === "keyboard" ? "mouse" : "keyboard",
-      });
+    listen<string>("toggle-input-type", (event) => {
+      const newType = event.payload as "mouse" | "keyboard";
+      updateSettingsRef.current({ inputType: newType });
     })
       .then((unlisten) => {
         cleanup = unlisten;
@@ -1013,7 +1012,7 @@ export default function App() {
         const textScale = await invoke<number>("get_text_scale_factor");
         document.documentElement.style.fontSize = `${16 * textScale}px`;
 
-        const preferredSize = getPanelSize(tab, false);
+        const preferredSize = getPanelSize(tab, !!updateInfo);
         const { width, height } = await getClampedPanelSize(
           preferredSize,
           textScale,
@@ -1390,6 +1389,88 @@ export default function App() {
     setSettingsInitialTab(undefined);
   }, []);
 
+  // --- Updates ---
+  type UpdateCheckResult = {
+    updateAvailable: boolean;
+    currentVersion: string;
+    latestVersion: string;
+    channel: string;
+  };
+
+  async function checkForUpdates(): Promise<UpdateCheckResult | null> {
+    try {
+      return await invoke<UpdateCheckResult>("check_for_updates");
+    } catch (err) {
+      error(
+        JSON.stringify({ source: "App.updateCheck", error: String(err) }),
+      );
+      return null;
+    }
+  }
+
+  const [updateInfo, setUpdateInfo] = useState<{
+    currentVersion: string;
+    latestVersion: string;
+    channel: string;
+  } | null>(null);
+  const [updateCheckStatus, setUpdateCheckStatus] = useState<
+    "idle" | "checking" | "available" | "unavailable" | "error"
+  >("idle");
+  const cooldownTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const check = async () => {
+      const result = await checkForUpdates();
+      if (result?.updateAvailable) {
+        setUpdateInfo({
+          currentVersion: result.currentVersion,
+          latestVersion: result.latestVersion,
+          channel: result.channel,
+        });
+        setUpdateCheckStatus("available");
+      }
+    };
+    void check();
+    return () => {
+      if (cooldownTimerRef.current) window.clearTimeout(cooldownTimerRef.current);
+    };
+  }, []);
+
+  const handleCheckForUpdate = async () => {
+    setUpdateCheckStatus("checking");
+    const result = await checkForUpdates();
+    if (result) {
+      if (result.updateAvailable) {
+        setUpdateCheckStatus("available");
+        setUpdateInfo({
+          currentVersion: result.currentVersion,
+          latestVersion: result.latestVersion,
+          channel: result.channel,
+        });
+      } else {
+        setUpdateCheckStatus("unavailable");
+        setUpdateInfo(null);
+      }
+    } else {
+      setUpdateCheckStatus("error");
+      setUpdateInfo(null);
+    }
+    if (cooldownTimerRef.current) window.clearTimeout(cooldownTimerRef.current);
+    cooldownTimerRef.current = window.setTimeout(() => {
+      setUpdateCheckStatus((prev) => (prev === "available" ? prev : "idle"));
+    }, 60000);
+  };
+
+  const handleInstallUpdate = async () => {
+    try {
+      await invoke("download_and_install_update");
+    } catch (err) {
+      error(
+        JSON.stringify({ source: "App.installUpdate", error: String(err) }),
+      );
+    }
+  };
+
   const handleTabChangeRef = useRef(handleTabChange);
   handleTabChangeRef.current = handleTabChange;
 
@@ -1480,6 +1561,14 @@ export default function App() {
         stopReason={status.stopReason}
         statusBarHidden={!settings.statusBarEnabled}
       />
+      {updateInfo && (
+        <UpdateBanner
+          key={`${updateInfo.currentVersion}:${updateInfo.latestVersion}`}
+          currentVersion={updateInfo.currentVersion}
+          latestVersion={updateInfo.latestVersion}
+          channel={updateInfo.channel}
+        />
+      )}
       <main className="panel-area">
         {tab === "simple" && (
           <SimplePanel settings={settings} update={updateSettings} />
@@ -1522,6 +1611,10 @@ export default function App() {
             onReset={handleResetSettings}
             initialSettingsTab={settingsInitialTab}
             onInitialTabConsumed={handleInitialTabConsumed}
+            updateCheckStatus={updateCheckStatus}
+            onCheckForUpdate={handleCheckForUpdate}
+            onInstallUpdate={handleInstallUpdate}
+            updateInfo={updateInfo ? { latestVersion: updateInfo.latestVersion, channel: updateInfo.channel } : null}
           />
         )}
       </main>

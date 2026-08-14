@@ -12,6 +12,7 @@ mod engine;
 mod hotkeys;
 mod overlay;
 mod ui_commands;
+mod updates;
 mod window_lifecycle;
 
 pub use crate::app_state::ClickerStatusPayload;
@@ -329,6 +330,8 @@ fn create_clicker_state() -> ClickerState {
         paused: Arc::new(AtomicBool::new(false)),
         paused_by_zone: AtomicBool::new(false),
         zone_started_clicker: AtomicBool::new(false),
+        swap_input_type_requested: AtomicBool::new(false),
+        pending_input_type: Mutex::new(None),
         warning: Mutex::new(None),
         icon_state: Mutex::new(IconState {
             accent_color: String::from("#22c55e"),
@@ -359,6 +362,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_persisted_scope::init())
         .manage(create_clicker_state())
+        .manage(reqwest::Client::new())
         .setup(move |app| {
             let handle = app.handle().clone();
             setup_logging(&handle);
@@ -425,6 +429,8 @@ pub fn run() {
             ui_commands::set_accent_color,
             ui_commands::debug_trigger_panic,
             ui_commands::debug_trigger_crash,
+            updates::check_for_updates,
+            updates::download_and_install_update,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

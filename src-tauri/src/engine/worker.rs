@@ -663,6 +663,8 @@ struct ClickerContext {
     use_smoothing: bool,
     single_plan: ClickCyclePlan,
     double_plan: ClickCyclePlan,
+    key_code: u16,
+    keyboard_uppercase: bool,
 }
 
 impl ClickerContext {
@@ -709,6 +711,8 @@ impl ClickerContext {
             use_smoothing: config.smoothing == 1 && cps < 50.0,
             single_plan: ClickCyclePlan::single(hold_ms),
             double_plan: ClickCyclePlan::double(hold_ms, cycle_ms, config.double_click_gap_ms),
+            key_code: config.key_code,
+            keyboard_uppercase: config.keyboard_uppercase,
         }
     }
 }
@@ -848,9 +852,9 @@ fn run_batch(
     if ctx.is_keyboard {
         if batch.double_cycles > 0 {
             send_key_presses(
-                config.key_code,
+                ctx.key_code,
                 batch.double_cycles,
-                config.keyboard_uppercase,
+                ctx.keyboard_uppercase,
                 ctx.double_plan,
                 control,
                 should_abort,
@@ -858,9 +862,9 @@ fn run_batch(
         }
         if batch.single_cycles > 0 {
             send_key_presses(
-                config.key_code,
+                ctx.key_code,
                 batch.single_cycles,
-                config.keyboard_uppercase,
+                ctx.keyboard_uppercase,
                 ctx.single_plan,
                 control,
                 should_abort,
@@ -955,7 +959,7 @@ pub fn start_clicker(config: ClickerConfig, control: RunControl) -> RunOutcome {
     let cpu_start = thread_cycles();
     let start_time = Instant::now();
     let mut rng = SmallRng::new();
-    let ctx = ClickerContext::new(&config);
+    let mut ctx = ClickerContext::new(&config);
     let mut st = LoopState::new(&config);
 
     if ctx.has_position {
@@ -971,6 +975,9 @@ pub fn start_clicker(config: ClickerConfig, control: RunControl) -> RunOutcome {
 
     let should_abort = || check_abort(&config, start_time).is_some();
     let clicker_state = control.app.state::<ClickerState>();
+    clicker_state
+        .swap_input_type_requested
+        .store(false, Ordering::SeqCst);
 
     while control.is_active() {
         if config.limit > 0 && st.click_count >= config.limit as i64 {
@@ -1020,6 +1027,34 @@ pub fn start_clicker(config: ClickerConfig, control: RunControl) -> RunOutcome {
         {
             std::thread::sleep(std::time::Duration::from_millis(10));
             continue;
+        }
+
+        if clicker_state
+            .swap_input_type_requested
+            .swap(false, Ordering::SeqCst)
+        {
+            if let Some(new_type) = clicker_state
+                .pending_input_type
+                .lock()
+                .unwrap_or_else(poisoned_inner)
+                .take()
+            {
+                let settings = clicker_state
+                    .settings
+                    .lock()
+                    .unwrap_or_else(poisoned_inner)
+                    .clone();
+                match build_config(&settings) {
+                    Ok(swapped_config) => {
+                        ctx = ClickerContext::new(&swapped_config);
+                        log::info!("[clicker] swapped running input type to {:?}", new_type);
+                        emit_status(&control.app);
+                    }
+                    Err(e) => {
+                        log::error!("[clicker] input type swap failed: {e}");
+                    }
+                }
+            }
         }
 
         update_target(&config, &ctx, &mut rng, &mut st);

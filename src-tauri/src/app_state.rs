@@ -33,6 +33,8 @@ pub struct ClickerState {
     pub paused: Arc<AtomicBool>,
     pub paused_by_zone: AtomicBool,
     pub zone_started_clicker: AtomicBool,
+    pub swap_input_type_requested: AtomicBool,
+    pub pending_input_type: Mutex<Option<crate::engine::InputType>>,
     pub warning: Mutex<Option<String>>,
     pub icon_state: Mutex<IconState>,
 }

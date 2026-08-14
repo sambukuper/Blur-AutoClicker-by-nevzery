@@ -463,7 +463,29 @@ fn is_binding_pressed_now(binding: &HotkeyBinding, strict: bool, running: bool) 
 
 fn handle_toggle_input_hotkey_pressed(app: &AppHandle) {
     log::info!("[Hotkey] Toggle input type hotkey pressed");
-    let _ = app.emit("toggle-input-type", ());
+    let state = app.state::<ClickerState>();
+    let (new_type_str, new_type) = {
+        let settings = state.settings.lock().unwrap_or_else(poisoned_inner);
+        if settings.input_type == "keyboard" {
+            ("mouse".to_string(), crate::engine::InputType::Mouse)
+        } else {
+            ("keyboard".to_string(), crate::engine::InputType::Keyboard)
+        }
+    };
+    {
+        let mut settings = state.settings.lock().unwrap_or_else(poisoned_inner);
+        settings.input_type = new_type_str.clone();
+    }
+    if state.running.load(Ordering::SeqCst) {
+        *state
+            .pending_input_type
+            .lock()
+            .unwrap_or_else(poisoned_inner) = Some(new_type);
+        state
+            .swap_input_type_requested
+            .store(true, Ordering::SeqCst);
+    }
+    let _ = app.emit("toggle-input-type", new_type_str);
 }
 
 pub fn handle_hotkey_pressed(app: &AppHandle) {

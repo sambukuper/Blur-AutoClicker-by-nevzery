@@ -36,6 +36,10 @@ interface Props {
   onReset: () => Promise<void>;
   initialSettingsTab?: string;
   onInitialTabConsumed?: () => void;
+  updateCheckStatus?: "idle" | "checking" | "available" | "unavailable" | "error";
+  onCheckForUpdate?: () => void;
+  onInstallUpdate?: () => void;
+  updateInfo?: { latestVersion: string; channel: string } | null;
 }
 
 export default function SettingsPanel({
@@ -55,6 +59,10 @@ export default function SettingsPanel({
   onReset,
   initialSettingsTab,
   onInitialTabConsumed,
+  updateCheckStatus,
+  onCheckForUpdate,
+  onInstallUpdate,
+  updateInfo,
 }: Props) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
   const [atBottom, setAtBottom] = useState(true);
@@ -272,7 +280,13 @@ export default function SettingsPanel({
       <div className="settings-corner" />
       <div className="settings-panel" ref={panelRef} onScroll={handleScroll}>
         {activeTab === "general" && (
-          <GeneralSection appInfo={appInfo} />
+          <GeneralSection
+            appInfo={appInfo}
+            updateCheckStatus={updateCheckStatus}
+            onCheckForUpdate={onCheckForUpdate}
+            onInstallUpdate={onInstallUpdate}
+            updateInfo={updateInfo}
+          />
         )}
         {activeTab === "behavior" && (
           <BehaviorSection

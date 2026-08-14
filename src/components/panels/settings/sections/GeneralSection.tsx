@@ -50,9 +50,19 @@ function formatCpu(
 
 interface Props {
   appInfo: AppInfo;
+  updateCheckStatus?: "idle" | "checking" | "available" | "unavailable" | "error";
+  onCheckForUpdate?: () => void;
+  onInstallUpdate?: () => void;
+  updateInfo?: { latestVersion: string; channel: string } | null;
 }
 
-export default function GeneralSection({ appInfo }: Props) {
+export default function GeneralSection({
+  appInfo,
+  updateCheckStatus = "idle",
+  onCheckForUpdate,
+  onInstallUpdate,
+  updateInfo,
+}: Props) {
   const [stats, setStats] = useState<CumulativeStats | null>(null);
   const [showChangelog, setShowChangelog] = useState(false);
   const language = "en";
@@ -64,6 +74,31 @@ export default function GeneralSection({ appInfo }: Props) {
   }, []);
 
   const hasStats = stats !== null && stats.totalSessions > 0;
+
+  const updateButtonLabel = {
+    idle: "Check for Update",
+    checking: "Checking...",
+    available: "Update found!",
+    unavailable: "No update found",
+    error: "Check failed",
+  }[updateCheckStatus];
+
+  const updateStatusText = (() => {
+    switch (updateCheckStatus) {
+      case "checking":
+        return "Checking...";
+      case "available":
+        return updateInfo
+          ? `v${updateInfo.latestVersion} available via ${updateInfo.channel}`
+          : "Update available";
+      case "unavailable":
+        return "You're up to date";
+      case "error":
+        return "Check failed";
+      default:
+        return "";
+    }
+  })();
 
   return (
     <>
@@ -175,6 +210,30 @@ export default function GeneralSection({ appInfo }: Props) {
           </div>
         </div>
         {showChangelog && <ChangelogContent entries={changelogEntries} />}
+        <div className="settings-row">
+          <div className="settings-label-group settings-label-group--inline">
+            <span className="settings-label">Updates</span>
+            <span className="settings-value">{updateStatusText}</span>
+          </div>
+          <div className="settings-row-actions">
+            {updateCheckStatus === "available" && updateInfo ? (
+              <button
+                className="settings-btn-secondary check-update-btn"
+                onClick={onInstallUpdate}
+              >
+                Download & Install v{updateInfo.latestVersion}
+              </button>
+            ) : (
+              <button
+                className="settings-btn-secondary check-update-btn"
+                onClick={onCheckForUpdate}
+                disabled={updateCheckStatus === "checking"}
+              >
+                {updateButtonLabel}
+              </button>
+            )}
+          </div>
+        </div>
       </SettingsCard>
 
       <SettingsCard
