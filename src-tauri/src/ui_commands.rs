@@ -22,6 +22,7 @@ use crate::engine::worker::start_clicker_from_start_zone;
 use crate::engine::worker::start_clicker_inner;
 use crate::engine::worker::stop_clicker_inner;
 use crate::hotkeys::register_hotkey_inner;
+use crate::hotkeys::register_toggle_input_hotkey_inner;
 use crate::hotkeys::register_master_inner;
 
 #[tauri::command]
@@ -315,6 +316,7 @@ pub fn reset_settings(app: AppHandle) -> AppResult<ClickerSettings> {
     }
     crate::sync_indicator_config(&app);
     register_hotkey_inner(&app, defaults.hotkey.clone())?;
+    register_toggle_input_hotkey_inner(&app, defaults.keybind_toggle_input_type.clone())?;
     Ok(defaults)
 }
 
@@ -331,6 +333,11 @@ pub fn get_status(app: AppHandle) -> AppResult<ClickerStatusPayload> {
 #[tauri::command]
 pub fn register_hotkey(app: AppHandle, hotkey: String) -> AppResult<String> {
     register_hotkey_inner(&app, hotkey)
+}
+
+#[tauri::command]
+pub fn register_toggle_input_hotkey(app: AppHandle, hotkey: String) -> AppResult<String> {
+    register_toggle_input_hotkey_inner(&app, hotkey)
 }
 
 #[tauri::command]

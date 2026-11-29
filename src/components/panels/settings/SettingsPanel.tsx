@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { useIconHover } from "@animateicons/react";
 import {
   BookmarkIcon,
@@ -25,7 +24,6 @@ import {
 import type { AnimatedIcon } from "../../animatedIcon";
 import type { AppInfo, PresetId, Settings } from "../../../store";
 import type { RestartOutcome } from "../../../restart";
-import { burstConfetti } from "../../../confetti";
 
 import GeneralSection from "./sections/GeneralSection";
 import BehaviorSection from "./sections/BehaviorSection";
@@ -134,6 +132,8 @@ interface Props {
   updateCheckStatus:
     "idle" | "checking" | "available" | "unavailable" | "error";
   onCheckForUpdate: () => void;
+  onInstallUpdate?: () => void;
+  updateInfo?: { latestVersion: string; channel: string } | null;
   initialSettingsTab?: string;
   onInitialTabConsumed?: () => void;
   onOpenFirstRunSetup: () => void;
@@ -159,6 +159,8 @@ export default function SettingsPanel({
   onReset,
   updateCheckStatus,
   onCheckForUpdate,
+  onInstallUpdate,
+  updateInfo,
   initialSettingsTab,
   onInitialTabConsumed,
   onOpenFirstRunSetup,
@@ -476,27 +478,6 @@ export default function SettingsPanel({
             onSelect={handleTabSelect}
           />
         )}
-        <a
-          className="sidebar-kofi"
-          href="#"
-          title="Support me on Ko-fi"
-          onMouseEnter={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            burstConfetti(
-              rect.left + rect.width / 2,
-              rect.top + rect.height * 0.3,
-            );
-          }}
-          onClick={(e) => {
-            e.preventDefault();
-            void openUrl("https://ko-fi.com/Z8Z71T8QD4");
-          }}
-        >
-          <img
-            src="https://storage.ko-fi.com/cdn/brandasset/v2/support_me_on_kofi_badge_blue.png"
-            alt="Buy Me a Coffee at ko-fi.com"
-          />
-        </a>
       </nav>
       <div className="settings-corner" />
       <div className="settings-panel" ref={panelRef} onScroll={handleScroll}>
@@ -513,6 +494,8 @@ export default function SettingsPanel({
             appInfo={appInfo}
             updateCheckStatus={updateCheckStatus}
             onCheckForUpdate={onCheckForUpdate}
+            onInstallUpdate={onInstallUpdate}
+            updateInfo={updateInfo}
           />
         )}
         {showSections && activeTab === "behavior" && (

@@ -30,6 +30,7 @@ pub use crate::app_state::{ClickerState, IconState};
 use crate::engine::worker::emit_status;
 use crate::error::poisoned_inner;
 use crate::hotkeys::register_hotkey_inner;
+use crate::hotkeys::register_toggle_input_hotkey_inner;
 use crate::hotkeys::start_hotkey_listener;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -198,7 +199,7 @@ fn debug_browser_args() -> Option<String> {
 fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
     let mut builder =
         tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
-            .title("BlurAutoClicker")
+            .title("BlurAutoClicker by nevzery")
             .visible(false)
             .inner_size(500.0, 150.0)
             .resizable(false)
@@ -411,7 +412,7 @@ fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
     let icon = crate::icon::default_icon_image().or_else(|| app.default_window_icon().cloned());
     let mut builder = TrayIconBuilder::with_id("main")
         .menu(&menu)
-        .tooltip("BlurAutoClicker");
+        .tooltip("BlurAutoClicker by nevzery");
     if let Some(image) = icon {
         builder = builder.icon(image);
     }
@@ -540,18 +541,19 @@ fn spawn_start_zone_monitor(app: &AppHandle) {
 }
 
 fn setup_hotkeys(app: &AppHandle) -> Result<(), std::io::Error> {
-    let initial_hotkey = {
+    let (initial_hotkey, initial_toggle_hotkey) = {
         let state = app.state::<ClickerState>();
-        let hotkey = state
-            .settings
-            .lock()
-            .unwrap_or_else(poisoned_inner)
-            .hotkey
-            .clone();
-        hotkey
+        let settings = state.settings.lock().unwrap_or_else(poisoned_inner);
+        (
+            settings.hotkey.clone(),
+            settings.keybind_toggle_input_type.clone(),
+        )
     };
 
     start_hotkey_listener(app.clone());
+    if let Err(err) = register_toggle_input_hotkey_inner(app, initial_toggle_hotkey) {
+        log::warn!("[Hotkeys] toggle-input startup registration failed: {err}");
+    }
     if let Err(err) = register_hotkey_inner(app, initial_hotkey) {
         log::warn!("[Hotkeys] startup registration failed: {err}");
         *app.state::<ClickerState>()
@@ -628,6 +630,9 @@ fn create_clicker_state() -> ClickerState {
         active_click_point_index: AtomicI64::new(-1),
         active_click_point_tick: AtomicU64::new(0),
         registered_hotkey: Mutex::new(None),
+        registered_toggle_input_hotkey: Mutex::new(None),
+        swap_input_type_requested: AtomicBool::new(false),
+        pending_input_type: Mutex::new(None),
         master_key: Mutex::new(None),
         master_hold_mode: AtomicBool::new(false),
         master_enabled: AtomicBool::new(true),
@@ -724,10 +729,6 @@ pub fn run() {
             crate::session_end::install();
             #[cfg(windows)]
             set_app_aumid();
-
-            if !crate::portable::is_portable() {
-                app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
-            }
 
             if crate::ui_commands::persisted_always_run_as_admin(&handle)
                 && crate::elevation::can_elevate()
@@ -853,6 +854,7 @@ If you extracted the app to a folder you cannot write to (such as Program Files)
             ui_commands::reset_settings,
             ui_commands::get_status,
             ui_commands::register_hotkey,
+            ui_commands::register_toggle_input_hotkey,
             ui_commands::set_hotkey_capture_active,
             ui_commands::register_master,
             ui_commands::pick_position,
@@ -871,7 +873,8 @@ If you extracted the app to a folder you cannot write to (such as Program Files)
             ui_commands::get_stats,
             ui_commands::get_stats_overview,
             ui_commands::reset_stats,
-            updates::update_checker::check_for_updates,
+            updates::check_for_updates,
+            updates::download_and_install_update,
             updates::update_checker::fetch_changelog,
             overlay::hide_overlay,
             theme_window::open_theme_window,

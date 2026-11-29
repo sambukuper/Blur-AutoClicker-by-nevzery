@@ -8,7 +8,6 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { check } from "@tauri-apps/plugin-updater";
 import DevToolsSection from "../components/panels/settings/sections/DevToolsSection";
 import { tauri } from "./tauriHarness";
 
@@ -26,10 +25,6 @@ vi.mock("@tauri-apps/plugin-opener", () => ({
   openUrl: vi.fn(async () => {}),
 }));
 
-vi.mock("@tauri-apps/plugin-updater", () => ({
-  check: vi.fn(async () => null),
-}));
-
 function renderDevTools(onOpenFirstRunSetup = () => {}) {
   return render(<DevToolsSection onOpenFirstRunSetup={onOpenFirstRunSetup} />);
 }
@@ -42,7 +37,6 @@ function openRow(label: string) {
 
 beforeEach(() => {
   tauri.reset();
-  vi.mocked(check).mockClear();
   vi.mocked(openUrl).mockClear();
 });
 
@@ -78,24 +72,22 @@ describe("DevToolsSection", () => {
   it("opens the update banner with inert buttons", async () => {
     renderDevTools();
     const user = userEvent.setup();
-    expect(screen.queryByText("9.9.9")).toBeNull();
+    expect(screen.queryByText("v9.9.9")).toBeNull();
     await user.click(openRow("Update available banner"));
-    expect(await screen.findByText("9.9.9")).toBeInTheDocument();
+    expect(await screen.findByText("v9.9.9")).toBeInTheDocument();
     await user.click(
       screen.getByRole("button", { name: "Download and Install" }),
     );
-    await user.click(screen.getByRole("button", { name: "Preview Changes" }));
-    expect(check).not.toHaveBeenCalled();
     expect(openUrl).not.toHaveBeenCalled();
     expect(tauri.invokes()).toHaveLength(0);
 
     await user.keyboard("{Escape}");
-    expect(screen.queryByText("9.9.9")).toBeNull();
+    expect(screen.queryByText("v9.9.9")).toBeNull();
 
     await user.click(openRow("Update available banner"));
-    await screen.findByText("9.9.9");
+    await screen.findByText("v9.9.9");
     await user.click(document.querySelector(".dev-banner-layer")!);
-    expect(screen.queryByText("9.9.9")).toBeNull();
+    expect(screen.queryByText("v9.9.9")).toBeNull();
   });
 
   it("opens the reset settings confirmation without resetting anything", async () => {

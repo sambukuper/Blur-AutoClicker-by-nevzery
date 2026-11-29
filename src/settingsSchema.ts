@@ -641,6 +641,10 @@ const SETTINGS_ONLY_FIELDS = {
     default: "",
     ui: { section: "keybinds", control: "key" },
   },
+  keybindToggleInputType: {
+    default: "f8",
+    ui: { section: "keybinds", control: "key" },
+  },
   keybindDoubleClick: {
     default: "",
     ui: { section: "keybinds", control: "key" },

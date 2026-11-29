@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "BlurAutoClicker",
-  "version": "3.10.2",
+  "productName": "BlurAutoClicker_by_nevzery",
+  "version": "0.3.0",
   "identifier": "BlurAutoClicker",
   "build": {
     "frontendDist": "../dist",
@@ -24,27 +24,16 @@
       }
     }
   },
-  "plugins": {
-    "updater": {
-      "endpoints": [
-        "https://github.com/Blur009/Blur-AutoClicker/releases/latest/download/latest.json"
-      ],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIyREY0RTc2QTU4Qjc1N0UKUldSK2RZdWxkazdmSW1IQmI4ZVMwOTRzWnBiVENhMFNYMFRtN0V4R3N0Q2JXQUdqM2t4VnRnNUYK",
-      "windows": {
-        "installMode": "passive"
-      }
-    }
-  },
   "bundle": {
     "active": true,
     "targets": "nsis",
-    "createUpdaterArtifacts": true,
-    "publisher": "Blur009",
-    "copyright": "Copyright (c) Blur009",
+    "createUpdaterArtifacts": false,
+    "publisher": "nevzery",
+    "copyright": "Copyright (c) nevzery",
     "category": "Utility",
     "shortDescription": "Configurable auto clicker with accurate CPS timing.",
-    "longDescription": "Performance-focused auto clicker with global hotkeys, optional overlay, and advanced timing. Licensed under GPLv3.",
-    "homepage": "https://github.com/Blur009/Blur-AutoClicker",
+    "longDescription": "Performance-focused auto clicker with global hotkeys, optional overlay, and advanced timing. Fork by nevzery. Licensed under GPLv3.",
+    "homepage": "https://codeberg.org/nevzery/Blur-AutoClicker-by-nevzery",
     "resources": {
       "resources/*": ""
     },

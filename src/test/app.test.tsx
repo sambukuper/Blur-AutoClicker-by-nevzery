@@ -676,18 +676,18 @@ describe("App status bar sounds", () => {
 });
 
 describe("App maintenance page", () => {
-  it("opens the Discord invite from the General tab", async () => {
+  it("opens the Codeberg repo from the General tab", async () => {
     await renderLoadedApp();
     const session = userEvent.setup();
     await session.click(
       await screen.findByRole("button", { name: "Settings" }),
     );
 
-    await session.click(await screen.findByTitle("Discord"));
+    await session.click(await screen.findByTitle("Codeberg"));
 
     await waitFor(() =>
       expect(openerMock.openUrl).toHaveBeenCalledWith(
-        "https://discord.gg/jhWEW747x5",
+        "https://codeberg.org/nevzery/Blur-AutoClicker-by-nevzery",
       ),
     );
   });

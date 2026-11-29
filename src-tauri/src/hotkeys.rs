@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::Duration;
 use std::time::Instant;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use windows_sys::Win32::Foundation::{GetLastError, LRESULT, POINT};
 use windows_sys::Win32::System::StationsAndDesktops::{
     CloseDesktop, GetThreadDesktop, GetUserObjectInformationW, OpenInputDesktop,
@@ -104,6 +104,62 @@ pub fn register_hotkey_inner(app: &AppHandle, hotkey: String) -> AppResult<Strin
         .unwrap_or_else(poisoned_inner) = Some(binding.clone());
 
     Ok(format_hotkey_binding(&binding))
+}
+
+pub fn register_toggle_input_hotkey_inner(app: &AppHandle, hotkey: String) -> AppResult<String> {
+    let state = app.state::<ClickerState>();
+
+    if hotkey.is_empty() {
+        *state
+            .registered_toggle_input_hotkey
+            .lock()
+            .unwrap_or_else(poisoned_inner) = None;
+        return Ok(String::new());
+    }
+
+    let binding = parse_hotkey_binding(&hotkey)?;
+    *state
+        .registered_toggle_input_hotkey
+        .lock()
+        .unwrap_or_else(poisoned_inner) = Some(binding.clone());
+
+    Ok(format_hotkey_binding(&binding))
+}
+
+fn is_binding_pressed_now(binding: &HotkeyBinding, strict: bool, running: bool) -> bool {
+    if HOOKS_ACTIVE.load(Ordering::Relaxed) {
+        let physical = is_hotkey_binding_pressed_physical(binding, strict);
+        physical || (!running && is_hotkey_binding_pressed(binding, strict))
+    } else {
+        is_hotkey_binding_pressed(binding, strict)
+    }
+}
+
+fn handle_toggle_input_hotkey_pressed(app: &AppHandle) {
+    log::info!("[Hotkey] Toggle input type hotkey pressed");
+    let state = app.state::<ClickerState>();
+    let (new_type_str, new_type) = {
+        let settings = state.settings.lock().unwrap_or_else(poisoned_inner);
+        if settings.input_type == "keyboard" {
+            ("mouse".to_string(), crate::engine::InputType::Mouse)
+        } else {
+            ("keyboard".to_string(), crate::engine::InputType::Keyboard)
+        }
+    };
+    {
+        let mut settings = state.settings.lock().unwrap_or_else(poisoned_inner);
+        settings.input_type = new_type_str.clone();
+    }
+    if state.running.load(Ordering::SeqCst) {
+        *state
+            .pending_input_type
+            .lock()
+            .unwrap_or_else(poisoned_inner) = Some(new_type);
+        state
+            .swap_input_type_requested
+            .store(true, Ordering::SeqCst);
+    }
+    let _ = app.emit("toggle-input-type", new_type_str);
 }
 
 pub fn register_master_inner(app: &AppHandle, hotkey: String, hold_mode: bool) -> AppResult<()> {
@@ -664,6 +720,7 @@ pub fn start_hotkey_listener(app: AppHandle) {
 
         let state = app.state::<ClickerState>();
         let mut was_pressed = false;
+        let mut was_toggle_pressed = false;
         let mut was_suppressed = false;
         let mut master_was_pressed = false;
         let mut last_foreground_check = Instant::now();
@@ -760,9 +817,14 @@ pub fn start_hotkey_listener(app: AppHandle) {
                 }
             }
 
-            let (binding, strict) = {
+            let (binding, toggle_binding, strict) = {
                 let binding = state
                     .registered_hotkey
+                    .lock()
+                    .unwrap_or_else(poisoned_inner)
+                    .clone();
+                let toggle_binding = state
+                    .registered_toggle_input_hotkey
                     .lock()
                     .unwrap_or_else(poisoned_inner)
                     .clone();
@@ -771,7 +833,7 @@ pub fn start_hotkey_listener(app: AppHandle) {
                     .lock()
                     .unwrap_or_else(poisoned_inner)
                     .strict_hotkey_modifiers;
-                (binding, strict)
+                (binding, toggle_binding, strict)
             };
 
             let running = state.running.load(Ordering::SeqCst);
@@ -785,6 +847,11 @@ pub fn start_hotkey_listener(app: AppHandle) {
                         is_hotkey_binding_pressed(b, strict)
                     }
                 })
+                .unwrap_or(false);
+
+            let toggle_pressed = toggle_binding
+                .as_ref()
+                .map(|b| is_binding_pressed_now(b, strict, running))
                 .unwrap_or(false);
 
             let master_binding = {
@@ -861,24 +928,28 @@ pub fn start_hotkey_listener(app: AppHandle) {
                     }
                 }
                 was_pressed = currently_pressed;
+                was_toggle_pressed = toggle_pressed;
                 continue;
             }
 
             if suppress_until_release {
-                if currently_pressed {
-                    was_pressed = true;
+                if currently_pressed || toggle_pressed {
+                    was_pressed = was_pressed || currently_pressed;
+                    was_toggle_pressed = was_toggle_pressed || toggle_pressed;
                     continue;
                 }
                 state
                     .suppress_hotkey_until_release
                     .store(false, Ordering::SeqCst);
                 was_pressed = false;
+                was_toggle_pressed = false;
                 was_suppressed = false;
                 continue;
             }
 
             if suppress_until != 0 && now_epoch_ms() < suppress_until {
                 was_pressed = currently_pressed;
+                was_toggle_pressed = toggle_pressed;
                 continue;
             }
 
@@ -911,7 +982,12 @@ pub fn start_hotkey_listener(app: AppHandle) {
                 was_suppressed = false;
             }
 
+            if toggle_pressed && !was_toggle_pressed {
+                handle_toggle_input_hotkey_pressed(&app);
+            }
+
             was_pressed = currently_pressed;
+            was_toggle_pressed = toggle_pressed;
         }
 
         if !mouse_hook.is_null() {

@@ -192,10 +192,18 @@ async function registerHotkeyCandidate(hotkey: string) {
   return invoke<string>("register_hotkey", { hotkey: canonicalHotkey });
 }
 
+async function registerToggleInputHotkeyCandidate(hotkey: string) {
+  const canonicalHotkey = await canonicalizeHotkeyForBackend(hotkey);
+  return invoke<string>("register_toggle_input_hotkey", {
+    hotkey: canonicalHotkey,
+  });
+}
+
 type UpdateCheckResult = {
   updateAvailable: boolean;
   currentVersion: string;
   latestVersion: string;
+  channel: string;
 };
 
 async function checkForUpdates(): Promise<UpdateCheckResult | null> {
@@ -248,6 +256,7 @@ export default function App() {
   const [updateInfo, setUpdateInfo] = useState<{
     currentVersion: string;
     latestVersion: string;
+    channel: string;
   } | null>(null);
   const [updateCheckStatus, setUpdateCheckStatus] = useState<
     "idle" | "checking" | "available" | "unavailable" | "error"
@@ -260,9 +269,14 @@ export default function App() {
 
   const hotkeyTimer = useRef<number | null>(null);
   const hotkeyRequestIdRef = useRef(0);
+  const toggleHotkeyTimer = useRef<number | null>(null);
+  const toggleHotkeyRequestIdRef = useRef(0);
   const uiSettingsRef = useRef<Settings>(DEFAULT_SETTINGS);
   const committedSettingsRef = useRef<Settings>(DEFAULT_SETTINGS);
   const lastValidHotkeyRef = useRef(DEFAULT_SETTINGS.hotkey);
+  const lastValidToggleHotkeyRef = useRef(
+    DEFAULT_SETTINGS.keybindToggleInputType,
+  );
   const previousRunningRef = useRef<boolean | null>(null);
   const launchWindowPlacementDone = useRef(false);
   const pendingShowWindowRef = useRef(false);
@@ -378,19 +392,85 @@ export default function App() {
     }, 250);
   };
 
+  const restoreLastValidToggleHotkey = () => {
+    const restoredToggleHotkey = lastValidToggleHotkeyRef.current;
+    if (uiSettingsRef.current.keybindToggleInputType === restoredToggleHotkey) {
+      return;
+    }
+
+    setUiSettings({
+      ...uiSettingsRef.current,
+      keybindToggleInputType: restoredToggleHotkey,
+    });
+  };
+
+  const queueToggleInputHotkeyRegistration = (hotkey: string) => {
+    if (!settingsLoaded) {
+      return;
+    }
+
+    if (toggleHotkeyTimer.current !== null) {
+      window.clearTimeout(toggleHotkeyTimer.current);
+    }
+
+    const requestId = ++toggleHotkeyRequestIdRef.current;
+    toggleHotkeyTimer.current = window.setTimeout(() => {
+      toggleHotkeyTimer.current = null;
+
+      registerToggleInputHotkeyCandidate(hotkey)
+        .then((normalizedHotkey) => {
+          if (toggleHotkeyRequestIdRef.current !== requestId) {
+            return;
+          }
+
+          lastValidToggleHotkeyRef.current = normalizedHotkey;
+          const nextCommittedSettings = {
+            ...committedSettingsRef.current,
+            keybindToggleInputType: normalizedHotkey,
+          };
+          const nextUiSettings = {
+            ...uiSettingsRef.current,
+            keybindToggleInputType: normalizedHotkey,
+          };
+
+          persistCommittedSettings(nextCommittedSettings, nextUiSettings);
+        })
+        .catch((err) => {
+          if (toggleHotkeyRequestIdRef.current !== requestId) {
+            return;
+          }
+
+          logDiagnostic("App.registerToggleInputHotkey", {
+            error: String(err),
+          });
+
+          if (!hotkey) {
+            lastValidToggleHotkeyRef.current = "";
+          } else {
+            restoreLastValidToggleHotkey();
+          }
+        });
+    }, 250);
+  };
+
   const persistCommittedSettingsRef = useRef(persistCommittedSettings);
   const setUiSettingsRef = useRef(setUiSettings);
   const queueHotkeyRegistrationRef = useRef(queueHotkeyRegistration);
+  const queueToggleInputHotkeyRegistrationRef = useRef(
+    queueToggleInputHotkeyRegistration,
+  );
 
   useLayoutEffect(() => {
     persistCommittedSettingsRef.current = persistCommittedSettings;
     setUiSettingsRef.current = setUiSettings;
     queueHotkeyRegistrationRef.current = queueHotkeyRegistration;
+    queueToggleInputHotkeyRegistrationRef.current =
+      queueToggleInputHotkeyRegistration;
     scheduleSaveRef.current = scheduleSave;
   });
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
-    const { hotkey, ...rest } = patch;
+    const { hotkey, keybindToggleInputType, ...rest } = patch;
 
     if (Object.keys(rest).length > 0) {
       const uiBase = uiSettingsRef.current;
@@ -401,6 +481,7 @@ export default function App() {
       const nextUiSettings = {
         ...nextCommittedSettings,
         hotkey: uiBase.hotkey,
+        keybindToggleInputType: uiBase.keybindToggleInputType,
       };
 
       persistCommittedSettingsRef.current(
@@ -416,7 +497,21 @@ export default function App() {
       });
       queueHotkeyRegistrationRef.current(hotkey);
     }
+
+    if (keybindToggleInputType !== undefined) {
+      setUiSettingsRef.current({
+        ...uiSettingsRef.current,
+        keybindToggleInputType,
+      });
+      queueToggleInputHotkeyRegistrationRef.current(keybindToggleInputType);
+    }
   }, []);
+
+  const updateSettingsRef = useRef(updateSettings);
+
+  useLayoutEffect(() => {
+    updateSettingsRef.current = updateSettings;
+  });
 
   const applyStartupWindowPlacement = async () => {
     const settings = committedSettingsRef.current;
@@ -861,6 +956,27 @@ export default function App() {
             };
           }
 
+          let registeredToggleHotkey = loadedSettings.keybindToggleInputType;
+          try {
+            registeredToggleHotkey = await registerToggleInputHotkeyCandidate(
+              loadedSettings.keybindToggleInputType,
+            );
+          } catch (err) {
+            logDiagnostic("App.registerSavedToggleHotkey", {
+              error: String(err),
+            });
+            registeredToggleHotkey = lastValidToggleHotkeyRef.current;
+          }
+
+          if (
+            registeredToggleHotkey !== hydratedSettings.keybindToggleInputType
+          ) {
+            hydratedSettings = {
+              ...hydratedSettings,
+              keybindToggleInputType: registeredToggleHotkey,
+            };
+          }
+
           try {
             await getCurrentWindow().setAlwaysOnTop(
               hydratedSettings.alwaysOnTop,
@@ -876,6 +992,8 @@ export default function App() {
           }
 
           lastValidHotkeyRef.current = hydratedSettings.hotkey;
+          lastValidToggleHotkeyRef.current =
+            hydratedSettings.keybindToggleInputType;
           uiSettingsRef.current = hydratedSettings;
           committedSettingsRef.current = hydratedSettings;
 
@@ -944,6 +1062,9 @@ export default function App() {
       readyTimers.forEach((timer) => window.clearTimeout(timer));
       if (hotkeyTimer.current !== null) {
         window.clearTimeout(hotkeyTimer.current);
+      }
+      if (toggleHotkeyTimer.current !== null) {
+        window.clearTimeout(toggleHotkeyTimer.current);
       }
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
@@ -1321,6 +1442,7 @@ export default function App() {
         setUpdateInfo({
           currentVersion: result.currentVersion,
           latestVersion: result.latestVersion,
+          channel: result.channel,
         });
         setUpdateCheckStatus("available");
       }
@@ -1340,6 +1462,7 @@ export default function App() {
         setUpdateInfo({
           currentVersion: result.currentVersion,
           latestVersion: result.latestVersion,
+          channel: result.channel,
         });
       } else {
         setUpdateCheckStatus("unavailable");
@@ -1355,6 +1478,14 @@ export default function App() {
     cooldownTimerRef.current = setTimeout(() => {
       setUpdateCheckStatus((prev) => (prev === "available" ? prev : "idle"));
     }, 60000);
+  };
+
+  const handleInstallUpdate = async () => {
+    try {
+      await invoke("download_and_install_update");
+    } catch (err) {
+      logDiagnostic("App.installUpdate", { error: String(err) });
+    }
   };
 
   useEffect(() => {
@@ -1385,6 +1516,27 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = "en";
     document.documentElement.dir = "ltr";
+  }, []);
+
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+
+    listen<string>("toggle-input-type", (event) => {
+      const newType = event.payload as "mouse" | "keyboard";
+      updateSettingsRef.current({ inputType: newType });
+    })
+      .then((unlisten) => {
+        cleanup = unlisten;
+      })
+      .catch((err) => {
+        logDiagnostic("App.toggleInputTypeListener", {
+          error: String(err),
+        });
+      });
+
+    return () => {
+      cleanup?.();
+    };
   }, []);
 
   useEffect(() => {
@@ -1529,7 +1681,12 @@ export default function App() {
         window.clearTimeout(hotkeyTimer.current);
         hotkeyTimer.current = null;
       }
+      if (toggleHotkeyTimer.current !== null) {
+        window.clearTimeout(toggleHotkeyTimer.current);
+        toggleHotkeyTimer.current = null;
+      }
       hotkeyRequestIdRef.current += 1;
+      toggleHotkeyRequestIdRef.current += 1;
 
       await invoke("reset_settings");
       await clearSavedSettings();
@@ -1541,6 +1698,7 @@ export default function App() {
       await getCurrentWindow().setAlwaysOnTop(resetSettings.alwaysOnTop);
 
       lastValidHotkeyRef.current = resetSettings.hotkey;
+      lastValidToggleHotkeyRef.current = resetSettings.keybindToggleInputType;
       persistCommittedSettings(resetSettings, resetSettings);
       setTab("simple");
       launchWindowPlacementDone.current = false;
@@ -2079,6 +2237,7 @@ export default function App() {
           key={`${updateInfo.currentVersion}:${updateInfo.latestVersion}`}
           currentVersion={updateInfo.currentVersion}
           latestVersion={updateInfo.latestVersion}
+          channel={updateInfo.channel}
           portable={appInfo.portable}
         />
       )}
@@ -2134,6 +2293,15 @@ export default function App() {
               onReset={handleResetSettings}
               updateCheckStatus={updateCheckStatus}
               onCheckForUpdate={handleCheckForUpdate}
+              onInstallUpdate={handleInstallUpdate}
+              updateInfo={
+                updateInfo
+                  ? {
+                      latestVersion: updateInfo.latestVersion,
+                      channel: updateInfo.channel,
+                    }
+                  : null
+              }
               initialSettingsTab={settingsInitialTab}
               onInitialTabConsumed={handleInitialTabConsumed}
               onOpenFirstRunSetup={handleOpenFirstRunSetup}

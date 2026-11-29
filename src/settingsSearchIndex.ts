@@ -4,7 +4,7 @@
 import type { SettingsSearchEntry } from "./settingsSearch";
 
 export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
-  { tab: "general", card: null, label: "Support Me", hint: null },
+  { tab: "general", card: null, label: "Social", hint: null },
   { tab: "general", card: null, label: "Version", hint: null },
   {
     tab: "behavior",
@@ -376,6 +376,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     card: null,
     label: "Stop When Complete",
     hint: "Toggle stop when complete on or off.",
+  },
+  {
+    tab: "keybinds",
+    card: null,
+    label: "Toggle Input (Global)",
+    hint: "Global hotkey: switch mouse / keyboard, even while the clicker is running.",
   },
   { tab: "keybinds", card: null, label: "Zones", hint: null },
   {

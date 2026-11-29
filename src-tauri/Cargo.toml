@@ -1,8 +1,8 @@
 [package]
 name = "BlurAutoClicker"
-version = "3.10.2"
-description = "BlurAutoClicker - accuracy and performance focused auto clicker for Windows."
-authors = ["Blur009"]
+version = "0.3.0"
+description = "BlurAutoClicker - accuracy and performance focused auto clicker for Windows. Fork by nevzery."
+authors = ["Blur009", "nevzery"]
 license = "GPL-3.0"
 edition = "2021"
 rust-version = "1.97.1"
@@ -37,7 +37,6 @@ tauri-plugin-persisted-scope = { version = "2", features = ["protocol-asset"] }
 log = "0.4.33"
 serde_json = "1.0.151"
 raw-window-handle = "0.6.2"
-tauri-plugin-updater = "2.14"
 sha2 = "0.11"
 hex = "0.4"
 dirs = "7.0.0"
