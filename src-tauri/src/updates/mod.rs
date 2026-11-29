@@ -3,7 +3,7 @@ pub mod update_checker;
 use std::sync::OnceLock;
 
 use serde::Deserialize;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 // Custom 2-channel updater (fork by nevzery): Codeberg + GitLab releases,
 // replacing the original Tauri updater plugin. The HTTP client is a

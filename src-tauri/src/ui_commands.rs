@@ -22,8 +22,8 @@ use crate::engine::worker::start_clicker_from_start_zone;
 use crate::engine::worker::start_clicker_inner;
 use crate::engine::worker::stop_clicker_inner;
 use crate::hotkeys::register_hotkey_inner;
-use crate::hotkeys::register_toggle_input_hotkey_inner;
 use crate::hotkeys::register_master_inner;
+use crate::hotkeys::register_toggle_input_hotkey_inner;
 
 #[tauri::command]
 pub fn get_elevation_state() -> crate::elevation::ElevationState {

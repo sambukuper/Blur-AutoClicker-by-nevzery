@@ -956,7 +956,7 @@ export default function App() {
             };
           }
 
-          let registeredToggleHotkey = loadedSettings.keybindToggleInputType;
+          let registeredToggleHotkey: string;
           try {
             registeredToggleHotkey = await registerToggleInputHotkeyCandidate(
               loadedSettings.keybindToggleInputType,
