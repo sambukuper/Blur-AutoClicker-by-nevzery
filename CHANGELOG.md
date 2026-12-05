@@ -1,5 +1,10 @@
 # UNRELEASED
 
+## Fork v0.4.0 (by nevzery)
+
+- Added dual output: Input Type "Both" presses the configured mouse button and keyboard key together on every tick. At 100% duty cycle both are held down at the same time.
+- The toggle-input hotkey now cycles Mouse -> Keyboard -> Both -> Mouse.
+
 # v3.10.2 - 06.11.2026 (d.m.y)
 
 ## New

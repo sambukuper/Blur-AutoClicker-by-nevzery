@@ -31,13 +31,13 @@ const TOGGLE_GROUPS: {
       {
         key: "keybindInputType",
         label: "Input Type",
-        sublabel: "Cycle Mouse / Keyboard.",
+        sublabel: "Cycle Mouse / Keyboard / Both.",
       },
       {
         key: "keybindToggleInputType",
         label: "Toggle Input (Global)",
         sublabel:
-          "Global hotkey: switch mouse / keyboard, even while the clicker is running.",
+          "Global hotkey: switch mouse / keyboard / both, even while the clicker is running.",
       },
       {
         key: "keybindDoubleClick",

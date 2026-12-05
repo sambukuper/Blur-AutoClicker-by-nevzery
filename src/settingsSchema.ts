@@ -5,7 +5,7 @@ import type { ThemeProfile } from "./themeModel";
 
 export type ClickInterval = "s" | "m" | "h" | "d";
 export type MouseButton = "Left" | "Middle" | "Right";
-export type InputType = "mouse" | "keyboard";
+export type InputType = "mouse" | "keyboard" | "both";
 export type KeyboardKeyCase = "lower" | "upper";
 export type ClickMode = "Toggle" | "Hold";
 export type DutyCycleMode = "Click" | "Hold";
@@ -1490,9 +1490,11 @@ export function getPresetSummary(snapshot: PresetSnapshot): string {
 
   const speedStr = `${snapshot.clickSpeed}/${snapshot.clickInterval}`;
   const inputStr =
-    snapshot.inputType === "keyboard" && snapshot.keyboardKey
-      ? `${snapshot.keyboardKey}`
-      : snapshot.mouseButton;
+    snapshot.inputType === "both" && snapshot.keyboardKey
+      ? `${snapshot.mouseButton}+${snapshot.keyboardKey}`
+      : snapshot.inputType === "keyboard" && snapshot.keyboardKey
+        ? `${snapshot.keyboardKey}`
+        : snapshot.mouseButton;
   parts.push(`${speedStr}  ${inputStr}`);
 
   if (snapshot.clickLimitEnabled)
@@ -1520,6 +1522,7 @@ export function sanitizePresetSnapshot(
   snapshot.inputType = sanitizeEnum(saved.inputType, defaults.inputType, [
     "mouse",
     "keyboard",
+    "both",
   ]);
   snapshot.keyboardKeyCase = sanitizeEnum(
     saved.keyboardKeyCase,
@@ -1630,6 +1633,7 @@ export function sanitizeSettings(
   presetSettings.inputType = sanitizeEnum(saved.inputType, defaults.inputType, [
     "mouse",
     "keyboard",
+    "both",
   ]);
   presetSettings.keyboardKeyCase = sanitizeEnum(
     saved.keyboardKeyCase,

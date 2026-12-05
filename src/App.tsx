@@ -1522,7 +1522,7 @@ export default function App() {
     let cleanup: (() => void) | undefined;
 
     listen<string>("toggle-input-type", (event) => {
-      const newType = event.payload as "mouse" | "keyboard";
+      const newType = event.payload as "mouse" | "keyboard" | "both";
       updateSettingsRef.current({ inputType: newType });
     })
       .then((unlisten) => {
@@ -1899,7 +1899,12 @@ export default function App() {
           break;
         case "inputType":
           updateSettings({
-            inputType: s.inputType === "mouse" ? "keyboard" : "mouse",
+            inputType:
+              s.inputType === "mouse"
+                ? "keyboard"
+                : s.inputType === "keyboard"
+                  ? "both"
+                  : "mouse",
           });
           break;
         case "doubleClick":

@@ -25,6 +25,7 @@ interface Props {
 const INPUT_TYPE_OPTIONS = [
   { value: "mouse", label: "Mouse" },
   { value: "keyboard", label: "Keyboard" },
+  { value: "both", label: "Both" },
 ] as const;
 
 const HOTKEY_CONFLICTS = ["Hotkey"];
@@ -41,6 +42,7 @@ const HEADER_ICON_STYLE: CSSProperties = { color: "var(--text-dim)" };
 const TARGET_ROW_STYLE: CSSProperties = {
   gap: 8,
   justifyContent: "flex-end",
+  flexWrap: "wrap",
 };
 
 const TARGET_LABEL_GROUP_STYLE: CSSProperties = {
@@ -92,7 +94,7 @@ export default function ClickerTypeSection({ settings, update }: Props) {
   );
 
   const hasConflict =
-    settings.inputType === "keyboard" &&
+    settings.inputType !== "mouse" &&
     conflictsWithAutoPressKey(
       settings.hotkey,
       settings.keyboardKey,
@@ -169,87 +171,76 @@ export default function ClickerTypeSection({ settings, update }: Props) {
       </div>
       <CardDivider />
       <div className="adv-card-desc">
-        Choose the mouse button or keyboard key the autoclicker presses.
+        Choose the mouse button or keyboard key the autoclicker presses. Both
+        presses the button and the key together on every tick.
       </div>
       <div className="adv-row adv-target-row" style={TARGET_ROW_STYLE}>
-        {settings.inputType === "mouse" ? (
-          <>
-            <div style={TARGET_LABEL_GROUP_STYLE}>
-              <span className="adv-label">Double Click</span>
-              <ToggleBtn
-                value={settings.doubleClickEnabled}
-                onChange={handleDoubleClickChange}
-                disabled={doubleClickDisabled}
-                disabledReason={doubleClickDisabledReason}
-              />
-            </div>
-            <div className="adv-seg-group adv-target-mouse-buttons">
-              {MOUSE_BUTTON_OPTIONS.map((mouseButtonOption: string) => (
-                <button
-                  key={mouseButtonOption}
-                  type="button"
-                  className={`adv-seg-btn ${settings.mouseButton === mouseButtonOption ? "active" : ""}`}
-                  onClick={() => handleMouseButtonSelect(mouseButtonOption)}
-                >
-                  {mouseButtonOption}
-                </button>
-              ))}
-            </div>
-          </>
-        ) : (
-          <>
-            <div style={TARGET_LABEL_GROUP_STYLE}>
-              <span className="adv-label">Double Click</span>
-              <ToggleBtn
-                value={settings.doubleClickEnabled}
-                onChange={handleDoubleClickChange}
-                disabled={doubleClickDisabled}
-                disabledReason={doubleClickDisabledReason}
-              />
-            </div>
-            <div className="adv-textbox">
-              <KeyCaptureInput
-                className="adv-textbox-text"
-                style={KEY_CAPTURE_STYLE}
-                value={settings.keyboardKey}
-                onChange={handleKeyboardKeyChange}
-                keyboardKeyCase={settings.keyboardKeyCase}
-                onMouseButtonCapture={handleMouseButtonCapture}
-                conflicts={autoPressKeyConflicts}
-              />
+        <div style={TARGET_LABEL_GROUP_STYLE}>
+          <span className="adv-label">Double Click</span>
+          <ToggleBtn
+            value={settings.doubleClickEnabled}
+            onChange={handleDoubleClickChange}
+            disabled={doubleClickDisabled}
+            disabledReason={doubleClickDisabledReason}
+          />
+        </div>
+        {settings.inputType !== "keyboard" && (
+          <div className="adv-seg-group adv-target-mouse-buttons">
+            {MOUSE_BUTTON_OPTIONS.map((mouseButtonOption: string) => (
               <button
+                key={mouseButtonOption}
                 type="button"
-                className={`adv-key-case-toggle ${
-                  keyboardKeyCaseIsUpper
-                    ? "adv-key-case-toggle--upper"
-                    : "adv-key-case-toggle--lower"
-                }`}
-                aria-label={
-                  keyboardKeyCaseIsUpper
-                    ? "Send letters as uppercase"
-                    : "Send letters as lowercase"
-                }
-                aria-pressed={keyboardKeyCaseIsUpper}
-                title={
-                  canToggleKeyboardKeyCase
-                    ? "Toggle keyboard key case"
-                    : "Key case applies to letters only"
-                }
-                disabled={!canToggleKeyboardKeyCase}
-                onClick={toggleKeyboardKeyCase}
+                className={`adv-seg-btn ${settings.mouseButton === mouseButtonOption ? "active" : ""}`}
+                onClick={() => handleMouseButtonSelect(mouseButtonOption)}
               >
-                <span
-                  className={
-                    keyboardKeyCaseIsUpper
-                      ? undefined
-                      : "adv-key-case-arrow--lower"
-                  }
-                >
-                  {keyboardKeyCaseLabel}
-                </span>
+                {mouseButtonOption}
               </button>
-            </div>
-          </>
+            ))}
+          </div>
+        )}
+        {settings.inputType !== "mouse" && (
+          <div className="adv-textbox">
+            <KeyCaptureInput
+              className="adv-textbox-text"
+              style={KEY_CAPTURE_STYLE}
+              value={settings.keyboardKey}
+              onChange={handleKeyboardKeyChange}
+              keyboardKeyCase={settings.keyboardKeyCase}
+              onMouseButtonCapture={handleMouseButtonCapture}
+              conflicts={autoPressKeyConflicts}
+            />
+            <button
+              type="button"
+              className={`adv-key-case-toggle ${
+                keyboardKeyCaseIsUpper
+                  ? "adv-key-case-toggle--upper"
+                  : "adv-key-case-toggle--lower"
+              }`}
+              aria-label={
+                keyboardKeyCaseIsUpper
+                  ? "Send letters as uppercase"
+                  : "Send letters as lowercase"
+              }
+              aria-pressed={keyboardKeyCaseIsUpper}
+              title={
+                canToggleKeyboardKeyCase
+                  ? "Toggle keyboard key case"
+                  : "Key case applies to letters only"
+              }
+              disabled={!canToggleKeyboardKeyCase}
+              onClick={toggleKeyboardKeyCase}
+            >
+              <span
+                className={
+                  keyboardKeyCaseIsUpper
+                    ? undefined
+                    : "adv-key-case-arrow--lower"
+                }
+              >
+                {keyboardKeyCaseLabel}
+              </span>
+            </button>
+          </div>
         )}
       </div>
     </div>

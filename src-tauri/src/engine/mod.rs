@@ -23,11 +23,20 @@ pub enum ProcessListMode {
 pub enum InputType {
     Mouse,
     Keyboard,
+    Both,
 }
 
 impl InputType {
+    /// True when the clicker sends keyboard input on every tick
+    /// (keyboard-only mode and dual-output mode).
     pub fn is_keyboard(self) -> bool {
-        matches!(self, InputType::Keyboard)
+        matches!(self, InputType::Keyboard | InputType::Both)
+    }
+
+    /// True when the clicker sends mouse input on every tick
+    /// (mouse-only mode and dual-output mode).
+    pub fn is_mouse(self) -> bool {
+        matches!(self, InputType::Mouse | InputType::Both)
     }
 }
 

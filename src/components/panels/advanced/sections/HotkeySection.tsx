@@ -15,7 +15,7 @@ export default function HotkeySection({ settings, update }: Props) {
   const hotkeyInputRef = useRef<HotkeyCaptureInputHandle>(null);
 
   const hasConflict =
-    settings.inputType === "keyboard" &&
+    settings.inputType !== "mouse" &&
     conflictsWithAutoPressKey(
       settings.hotkey,
       settings.keyboardKey,

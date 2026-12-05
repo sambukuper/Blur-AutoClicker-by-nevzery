@@ -1,6 +1,6 @@
 [package]
 name = "BlurAutoClicker"
-version = "0.3.0"
+version = "0.4.0"
 description = "BlurAutoClicker - accuracy and performance focused auto clicker for Windows. Fork by nevzery."
 authors = ["Blur009", "nevzery"]
 license = "GPL-3.0"

@@ -138,12 +138,14 @@ fn is_binding_pressed_now(binding: &HotkeyBinding, strict: bool, running: bool) 
 fn handle_toggle_input_hotkey_pressed(app: &AppHandle) {
     log::info!("[Hotkey] Toggle input type hotkey pressed");
     let state = app.state::<ClickerState>();
+    // Cycle Mouse -> Keyboard -> Both -> Mouse, so dual output is one
+    // hotkey press away from either single-output mode.
     let (new_type_str, new_type) = {
         let settings = state.settings.lock().unwrap_or_else(poisoned_inner);
-        if settings.input_type == "keyboard" {
-            ("mouse".to_string(), crate::engine::InputType::Mouse)
-        } else {
-            ("keyboard".to_string(), crate::engine::InputType::Keyboard)
+        match settings.input_type.as_str() {
+            "mouse" => ("keyboard".to_string(), crate::engine::InputType::Keyboard),
+            "keyboard" => ("both".to_string(), crate::engine::InputType::Both),
+            _ => ("mouse".to_string(), crate::engine::InputType::Mouse),
         }
     };
     {

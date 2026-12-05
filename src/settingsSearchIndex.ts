@@ -344,7 +344,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     tab: "keybinds",
     card: null,
     label: "Input Type",
-    hint: "Cycle Mouse / Keyboard.",
+    hint: "Cycle Mouse / Keyboard / Both.",
   },
   {
     tab: "keybinds",
@@ -381,7 +381,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     tab: "keybinds",
     card: null,
     label: "Toggle Input (Global)",
-    hint: "Global hotkey: switch mouse / keyboard, even while the clicker is running.",
+    hint: "Global hotkey: switch mouse / keyboard / both, even while the clicker is running.",
   },
   { tab: "keybinds", card: null, label: "Zones", hint: null },
   {

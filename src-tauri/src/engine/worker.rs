@@ -28,7 +28,7 @@ use super::keyboard::{
 };
 use super::mouse::{
     current_cursor_position, get_button_flags, get_cursor_pos, move_mouse, send_clicks,
-    smooth_move, VirtualScreenRect,
+    send_mouse_event, smooth_move, VirtualScreenRect,
 };
 use super::process;
 use super::rng::SmallRng;
@@ -276,8 +276,10 @@ fn start_clicker_run(
     let settings = state.settings.lock().unwrap_or_else(poisoned_inner).clone();
     let config = build_config(&settings)?;
 
-    // Prevent feedback loop: keyboard key must not match a modifier-free hotkey
-    if config.input_type == crate::engine::InputType::Keyboard && config.key_code > 0 {
+    // Prevent feedback loop: keyboard key must not match a modifier-free hotkey.
+    // In dual-output mode the keyboard key is sent too, so the guard applies
+    // there as well.
+    if config.input_type.is_keyboard() && config.key_code > 0 {
         let hotkey_binding = state
             .registered_hotkey
             .lock()
@@ -453,8 +455,8 @@ pub fn build_config(settings: &ClickerSettings) -> AppResult<ClickerConfig> {
         _ => 1,
     };
 
-    let is_keyboard = settings.input_type == "keyboard";
-    let key_code = if is_keyboard && !settings.keyboard_key.is_empty() {
+    let includes_keyboard = settings.input_type == "keyboard" || settings.input_type == "both";
+    let key_code = if includes_keyboard && !settings.keyboard_key.is_empty() {
         match crate::hotkeys::parse_hotkey_main_key(&settings.keyboard_key, &settings.keyboard_key)
         {
             Ok((vk, _)) => vk as u16,
@@ -464,11 +466,11 @@ pub fn build_config(settings: &ClickerSettings) -> AppResult<ClickerConfig> {
         0u16
     };
 
-    if is_keyboard && key_code == 0 {
+    if includes_keyboard && key_code == 0 {
         return Err(AppError::NoKeySelected);
     }
     let keyboard_uppercase =
-        is_keyboard && settings.keyboard_key_case == "upper" && is_alphabetic_vk(key_code);
+        includes_keyboard && settings.keyboard_key_case == "upper" && is_alphabetic_vk(key_code);
 
     let time_limit_secs = if settings.time_limit_enabled {
         Some(match settings.time_limit_unit.as_str() {
@@ -547,10 +549,10 @@ pub fn build_config(settings: &ClickerSettings) -> AppResult<ClickerConfig> {
         edge_stop_right: settings.edge_stop_right,
         edge_stop_bottom: settings.edge_stop_bottom,
         edge_stop_left: settings.edge_stop_left,
-        input_type: if is_keyboard {
-            crate::engine::InputType::Keyboard
-        } else {
-            crate::engine::InputType::Mouse
+        input_type: match settings.input_type.as_str() {
+            "keyboard" => crate::engine::InputType::Keyboard,
+            "both" => crate::engine::InputType::Both,
+            _ => crate::engine::InputType::Mouse,
         },
         key_code,
         keyboard_uppercase,
@@ -680,6 +682,7 @@ fn plan_cycle_batch(
 // -- Engine loop --
 
 struct ClickerContext {
+    is_mouse: bool,
     is_keyboard: bool,
     keyboard_hold_mode: bool,
     key_code: u16,
@@ -738,10 +741,11 @@ fn get_keyboard_repeat_settings() -> (u32, u32) {
 impl ClickerContext {
     fn new(config: &ClickerConfig) -> Self {
         let is_keyboard = config.input_type.is_keyboard() && config.key_code > 0;
-        let (down_flag, up_flag) = if is_keyboard {
-            (0, 0)
-        } else {
+        let is_mouse = config.input_type.is_mouse();
+        let (down_flag, up_flag) = if is_mouse {
             get_button_flags(config.button)
+        } else {
+            (0, 0)
         };
         let cps = if config.interval_secs > 0.0 {
             1.0 / config.interval_secs
@@ -775,6 +779,7 @@ impl ClickerContext {
         };
 
         Self {
+            is_mouse,
             is_keyboard,
             keyboard_hold_mode,
             key_code: config.key_code,
@@ -1000,43 +1005,52 @@ fn run_batch(
 
     let mut send_result = SendResult::Sent;
 
-    if ctx.is_keyboard {
+    // Dual output: in "both" mode the same cycle drives the mouse button
+    // and the keyboard key. The two outputs are sent one after the other
+    // inside the same cycle, mouse first, so they land a few milliseconds
+    // apart. At high duty cycles the combined hold time can exceed the
+    // cycle length; the batch then runs long and the wait for the next
+    // batch saturates instead of sleeping, so the effective rate can dip
+    // slightly. At 100% duty the dedicated hold loop below holds both
+    // outputs at the same time instead of cycling them.
+    if ctx.is_mouse {
         if batch.double_cycles > 0 {
-            send_result = send_key_presses(
-                ctx.key_code,
+            send_result = send_clicks(
+                ctx.down_flag,
+                ctx.up_flag,
                 batch.double_cycles,
-                ctx.keyboard_uppercase,
                 double_plan,
                 control,
                 should_abort,
             );
         }
         if send_result == SendResult::Sent && batch.single_cycles > 0 {
-            send_result = send_key_presses(
-                ctx.key_code,
+            send_result = send_clicks(
+                ctx.down_flag,
+                ctx.up_flag,
                 batch.single_cycles,
-                ctx.keyboard_uppercase,
                 single_plan,
                 control,
                 should_abort,
             );
         }
-    } else {
+    }
+    if send_result == SendResult::Sent && ctx.is_keyboard {
         if batch.double_cycles > 0 {
-            send_result = send_clicks(
-                ctx.down_flag,
-                ctx.up_flag,
+            send_result = send_key_presses(
+                ctx.key_code,
                 batch.double_cycles,
+                ctx.keyboard_uppercase,
                 double_plan,
                 control,
                 should_abort,
             );
         }
         if send_result == SendResult::Sent && batch.single_cycles > 0 {
-            send_result = send_clicks(
-                ctx.down_flag,
-                ctx.up_flag,
+            send_result = send_key_presses(
+                ctx.key_code,
                 batch.single_cycles,
+                ctx.keyboard_uppercase,
                 single_plan,
                 control,
                 should_abort,
@@ -1146,6 +1160,51 @@ impl Drop for HeldKey {
     }
 }
 
+// Held mouse button for the 100% duty hold path. In dual-output mode the
+// button stays down for the whole run next to the held key, mirroring
+// HeldKey; Drop releases it so a stop, pause or injection failure never
+// leaves the button stuck down.
+struct HeldMouse {
+    down_flag: u32,
+    up_flag: u32,
+    held: bool,
+}
+
+impl HeldMouse {
+    fn new(down_flag: u32, up_flag: u32) -> Self {
+        Self {
+            down_flag,
+            up_flag,
+            held: false,
+        }
+    }
+
+    fn press(&mut self) -> bool {
+        if self.held {
+            return true;
+        }
+        if self.down_flag == 0 {
+            return true;
+        }
+        self.held = send_mouse_event(self.down_flag);
+        self.held
+    }
+
+    fn release(&mut self) {
+        if !self.held {
+            return;
+        }
+        send_mouse_event(self.up_flag);
+        self.held = false;
+    }
+}
+
+impl Drop for HeldMouse {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
 pub fn start_clicker(config: ClickerConfig, control: RunControl) -> RunOutcome {
     CLICK_COUNT.store(0, Ordering::SeqCst);
     process::reset_foreground_unknown_grace();
@@ -1179,8 +1238,11 @@ pub fn start_clicker(config: ClickerConfig, control: RunControl) -> RunOutcome {
     // Keyboard hold mode: emulate Windows auto-repeat
     if ctx.keyboard_hold_mode {
         let mut held = HeldKey::new(ctx.key_code, ctx.keyboard_uppercase);
-        // Send initial key down
-        if !held.press() {
+        let mut held_mouse = HeldMouse::new(ctx.down_flag, ctx.up_flag);
+        // Send initial key down, and in dual-output mode the mouse button
+        // down next to it; both stay held for the whole run. A failed
+        // press stops the run; dropping `held` releases the key.
+        if !held.press() || (ctx.is_mouse && !held_mouse.press()) {
             st.stop_reason = String::from(INJECTION_REJECTED_REASON);
             st.stop_reason_finalized = true;
             let elapsed = start_time.elapsed().as_secs_f64();
@@ -1257,6 +1319,9 @@ pub fn start_clicker(config: ClickerConfig, control: RunControl) -> RunOutcome {
 
             if clicker_state.paused.load(Ordering::SeqCst) || zone_paused {
                 held.release();
+                // Releasing the button on pause mirrors the key: the next
+                // auto-repeat tick presses both down again on resume.
+                held_mouse.release();
                 std::thread::sleep(std::time::Duration::from_millis(10));
                 continue;
             }
@@ -1268,6 +1333,11 @@ pub fn start_clicker(config: ClickerConfig, control: RunControl) -> RunOutcome {
                 let (pulse_x, pulse_y) = get_cursor_pos();
                 crate::indicator::pulse(ctx.keyboard_repeat_interval_ms.max(1), pulse_x, pulse_y);
                 if !held.press() {
+                    st.stop_reason = String::from(INJECTION_REJECTED_REASON);
+                    st.stop_reason_finalized = true;
+                    break;
+                }
+                if ctx.is_mouse && !held_mouse.press() {
                     st.stop_reason = String::from(INJECTION_REJECTED_REASON);
                     st.stop_reason_finalized = true;
                     break;
@@ -1984,5 +2054,56 @@ mod tests {
 
         let ctx = ClickerContext::new(&config);
         assert!(!ctx.keyboard_hold_mode);
+    }
+
+    #[test]
+    fn both_mode_builds_with_mouse_button_and_keyboard_key() {
+        let mut settings = sample_settings();
+        settings.input_type = "both".to_string();
+        settings.keyboard_key = "a".to_string();
+        settings.mouse_button = "Right".to_string();
+
+        let config = build_config(&settings).expect("both mode should parse");
+        assert_eq!(config.input_type, crate::engine::InputType::Both);
+        assert_eq!(config.button, 2);
+        assert_eq!(config.key_code, b'A' as u16);
+    }
+
+    #[test]
+    fn both_mode_without_a_key_is_rejected() {
+        let mut settings = sample_settings();
+        settings.input_type = "both".to_string();
+        settings.keyboard_key = String::new();
+
+        assert!(build_config(&settings).is_err());
+    }
+
+    #[test]
+    fn both_mode_context_sends_mouse_and_keyboard() {
+        let mut config = sample_config();
+        config.input_type = crate::engine::InputType::Both;
+        config.key_code = b'A' as u16;
+        config.duty = 45.0;
+
+        let ctx = ClickerContext::new(&config);
+        assert!(ctx.is_mouse);
+        assert!(ctx.is_keyboard);
+        assert!(!ctx.keyboard_hold_mode);
+        assert_ne!(ctx.down_flag, 0);
+        assert_ne!(ctx.up_flag, 0);
+    }
+
+    #[test]
+    fn both_mode_hold_mode_holds_key_and_button() {
+        let mut config = sample_config();
+        config.input_type = crate::engine::InputType::Both;
+        config.key_code = b'A' as u16;
+        config.duty = 100.0;
+        config.interval_secs = 0.1;
+
+        let ctx = ClickerContext::new(&config);
+        assert!(ctx.keyboard_hold_mode);
+        assert!(ctx.is_mouse);
+        assert!(ctx.is_keyboard);
     }
 }
