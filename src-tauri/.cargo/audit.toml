@@ -9,6 +9,12 @@
 # - zstd-safe 5.0.2 comes only from that same zip 0.6.6.
 # Everything else is patched, or an unmaintained/unsound warning we accept.
 # Drop an entry when the crate that carries it leaves the lock.
+#
+# zip 0.6.6 cannot be upgraded at all: 0.6.6 is the latest 0.6.x release and
+# crashpad-rs-sys 0.2.7 (the latest release) pins `zip ^0.6` in its build
+# script, so no version bump fixes it without forking crashpad-rs-sys or
+# dropping crashpad support. Re-check when crashpad-rs-sys publishes a
+# release using zip 9.x.
 
 [advisories]
 ignore = [
@@ -20,6 +26,17 @@ ignore = [
   "RUSTSEC-2026-0368",
   "RUSTSEC-2026-0369",
   "RUSTSEC-2026-0429",
+
+  # zip 0.6.6 returns AES entries without checking their authentication code
+  # when data ends early or is empty. The archives the build script extracts
+  # are not AES-encrypted, and the prebuilt crashpad download itself is a
+  # .tar.gz extracted with the system tar, not with the zip crate.
+  "RUSTSEC-2026-0545",
+
+  # zip 0.6.6 ZipStreamReader extracts entries under local-header names that
+  # can differ from the central directory. The build script only uses
+  # zip::ZipArchive (central-directory based, not ZipStreamReader).
+  "RUSTSEC-2026-0548",
 
   # zstd DCtx::decompress_stream leaks stale heap when streaming decompression
   # of a corrupt legacy frame fails. Only reachable through
