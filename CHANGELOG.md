@@ -1,9 +1,10 @@
-# UNRELEASED
+# v0.4.0 - 06.12.2026 (d.m.y)
 
 ## Fork v0.4.0 (by nevzery)
 
 - Added dual output: Input Type "Both" presses the configured mouse button and keyboard key together on every tick. At 100% duty cycle both are held down at the same time.
 - The toggle-input hotkey now cycles Mouse -> Keyboard -> Both -> Mouse.
+- Fixed dependency audit failures: updated cross-spawn, minimatch, cookie, url, quinn-udp and rusqlite; zip 0.6.6 advisories are documented exceptions in src-tauri/.cargo/audit.toml.
 
 # v3.10.2 - 06.11.2026 (d.m.y)
 

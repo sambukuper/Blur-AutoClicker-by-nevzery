@@ -138,7 +138,9 @@ jobs:
     name: Submit to winget-pkgs
     runs-on: windows-latest
     needs: release
-    if: ${{ startsWith(github.ref_name, 'v') && !contains(github.ref_name, '-') }}
+    # Forks must not submit to the upstream winget package: this job updates
+    # Blur009.BlurAutoClicker, so it only runs in the upstream repository.
+    if: ${{ github.repository == 'Blur009/Blur-AutoClicker' && startsWith(github.ref_name, 'v') && !contains(github.ref_name, '-') }}
     env:
       TAG_NAME: ${{ github.ref_name }}
       REPO: ${{ github.repository }}

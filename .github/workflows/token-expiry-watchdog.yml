@@ -12,6 +12,8 @@ permissions:
 jobs:
   watchdog:
     name: Check winget token expiry
+    # No winget token exists in forks; only check it in the upstream repository.
+    if: ${{ github.repository == 'Blur009/Blur-AutoClicker' }}
     runs-on: ubuntu-latest
     steps:
       - name: Read token expiration
