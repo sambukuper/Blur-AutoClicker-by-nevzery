@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { KOFI_URL } from "../../../../donationReminders";
+import { DONATIONS_URL } from "../../../../donationReminders";
 import type { ChangelogEntry } from "../../../../changelog";
 import ElevationPrompt from "../../../ElevationPrompt";
 import DonationPrompt from "../../../DonationPrompt";
@@ -166,7 +166,7 @@ export default function DevToolsSection({
               }
             : null
         }
-        onSupport={() => void openUrl(KOFI_URL)}
+        onSupport={() => void openUrl(DONATIONS_URL)}
         onAcknowledge={() => {}}
         onClose={close}
       />

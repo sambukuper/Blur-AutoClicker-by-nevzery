@@ -15,10 +15,6 @@
   <img src="https://github.com/Blur009/Blur-AutoClicker/blob/main/screenshots/advanced_dark.png" width="600"/>
 
   <p align="center"><em>An auto clicker that actually clicks at the speed you set.</em></p>
-  
-  <a href="https://ko-fi.com/blur009">
-    <img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Donate on Ko-fi" width="350">
-  </a>
 
   ---
 
@@ -88,6 +84,15 @@ Yes — see <a href="BUILDING.md">BUILDING.md</a> for setup, build, and validati
 </details>
 
 ---
+
+## Donations
+
+If you find this project useful, you can support its development:
+
+- **Solana:** `CyAcEFouumgnAqm4Z24frQVgwuRDapLK3FnMtVPRLYKN`
+- **Ethereum:** `0x064532f115223298bd34551cea3b5563c101a115`
+- **Bitcoin (SegWit):** `bc1ql8k70eavvyllcxafxq6jvsgf47zepzl7d3qegu`
+- **Bitcoin (Taproot):** `bc1pdqzfvxfwwrsn63c96dqzcxsekmufe52hrwgskwxmm64uep7mphuqmafdel`
 
 ## License
 

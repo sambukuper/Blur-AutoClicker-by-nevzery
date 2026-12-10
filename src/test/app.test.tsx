@@ -1104,7 +1104,7 @@ describe("App donation reminder", () => {
     });
   });
 
-  it("opens ko-fi from the support button and remembers it", async () => {
+  it("opens the donations page from the support button and remembers it", async () => {
     tauri.setInvokeResult("get_stats", heavyStats);
 
     await renderUntilStats();
@@ -1114,7 +1114,7 @@ describe("App donation reminder", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Support Me" }));
 
     expect(openerMock.openUrl).toHaveBeenCalledWith(
-      "https://ko-fi.com/Z8Z71T8QD4",
+      "https://github.com/sambukuper/Blur-AutoClicker-by-nevzery#donations",
     );
     expect(await screen.findByText("Thank you.")).toBeInTheDocument();
     await waitFor(() =>

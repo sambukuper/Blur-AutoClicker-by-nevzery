@@ -181,7 +181,9 @@ describe("DevToolsSection", () => {
     await user.click(
       within(dialog).getByRole("button", { name: "Support Me" }),
     );
-    expect(openUrl).toHaveBeenCalledWith("https://ko-fi.com/Z8Z71T8QD4");
+    expect(openUrl).toHaveBeenCalledWith(
+      "https://github.com/sambukuper/Blur-AutoClicker-by-nevzery#donations",
+    );
     expect(await screen.findByText("Thank you.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), {
       timeout: 4000,

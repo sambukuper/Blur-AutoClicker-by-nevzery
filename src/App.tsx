@@ -70,7 +70,7 @@ import { playClickerSound, stopClickerSounds } from "./soundPlayback";
 import FirstRunSetup from "./components/FirstRunSetup";
 import { webviewZoom } from "./uiScale";
 import {
-  KOFI_URL,
+  DONATIONS_URL,
   milestonePatch,
   nextDonationMilestone,
 } from "./donationReminders";
@@ -1131,7 +1131,7 @@ export default function App() {
   }, []);
 
   const handleDonationSupport = useCallback(() => {
-    void openUrl(KOFI_URL);
+    void openUrl(DONATIONS_URL);
   }, []);
 
   useEffect(() => {

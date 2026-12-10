@@ -11,7 +11,8 @@ export type DonationPrompt = {
   current: number;
 };
 
-export const KOFI_URL = "https://ko-fi.com/Z8Z71T8QD4";
+export const DONATIONS_URL =
+  "https://github.com/sambukuper/Blur-AutoClicker-by-nevzery#donations";
 
 export const DONATION_MESSAGE =
   "One person builds BlurAutoClicker. If it's useful to you, even a couple of dollars helps pay for the next update.";
